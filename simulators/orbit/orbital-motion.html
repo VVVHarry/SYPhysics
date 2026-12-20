@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbital Motion - SYPhysics</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%23ffd700'/%3E%3Cstop offset='100%25' style='stop-color:%23ff2a9d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Ccircle cx='35' cy='50' r='14' fill='white' opacity='0.9'/%3E%3Ccircle cx='65' cy='50' r='20' fill='white' opacity='0.6'/%3E%3C/svg%3E">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --void-black: #050508;
+            --deep-space: #0a0a12;
+            --cosmic-purple: #1a0f2e;
+            --nebula-violet: #2d1b4e;
+            --starlight: #e8e6f0;
+            --gold-accent: #ffd700;
+            --cyan-glow: #00d9ff;
+            --magenta-burst: #ff2a9d;
+            --glass-bg: rgba(20, 20, 35, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--void-black);
+            color: var(--starlight);
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        #canvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        /* Exit Button */
+        .exit-btn {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            width: 50px;
+            height: 50px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 100;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .exit-btn:hover {
+            transform: scale(1.1);
+            border-color: rgba(255, 215, 0, 0.5);
+            box-shadow: 0 8px 30px rgba(255, 215, 0, 0.2);
+        }
+
+        .exit-btn svg {
+            width: 24px;
+            height: 24px;
+            fill: none;
+            stroke: var(--starlight);
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            width: 320px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 24px;
+            z-index: 100;
+            box-shadow: 
+                0 20px 60px rgba(0, 0, 0, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, var(--gold-accent), var(--cyan-glow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-left: auto;
+        }
+
+        .status-indicator.running {
+            background: #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.paused {
+            background: #ef4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: rgba(232, 230, 240, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+
+        .control-value {
+            color: var(--cyan-glow);
+            font-weight: 700;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--gold-accent), var(--magenta-burst));
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(255, 215, 0, 0.3);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--gold-accent), var(--magenta-burst));
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 10px rgba(255, 215, 0, 0.3);
+        }
+
+        input[type="range"]:disabled {
+            opacity: 0.5;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 12px;
+            font-family: 'Rajdhani', sans-serif;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--gold-accent), #ff8c00);
+            color: #050508;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 215, 0, 0.4);
+        }
+
+        .btn-primary.paused {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--starlight);
+            border: 1px solid var(--glass-border);
+        }
+
+        .btn-primary.paused:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--starlight);
+            border: 1px solid var(--glass-border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 16px;
+            cursor: pointer;
+        }
+
+        .toggle {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            transition: background 0.3s;
+        }
+
+        .toggle.active {
+            background: var(--cyan-glow);
+        }
+
+        .toggle-slider {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle.active .toggle-slider {
+            transform: translateX(20px);
+        }
+
+        .toggle-label {
+            font-size: 0.85rem;
+            color: rgba(232, 230, 240, 0.8);
+        }
+
+        /* Physics Info Panel */
+        .physics-info {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 20px;
+            z-index: 100;
+            font-family: 'Courier New', monospace;
+            font-size: 0.75rem;
+            min-width: 200px;
+        }
+
+        .physics-title {
+            color: var(--cyan-glow);
+            font-weight: bold;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 12px;
+            font-family: 'Rajdhani', sans-serif;
+        }
+
+        .physics-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            color: rgba(232, 230, 240, 0.7);
+        }
+
+        .physics-value {
+            color: var(--gold-accent);
+            font-weight: bold;
+        }
+
+        .physics-divider {
+            border: none;
+            border-top: 1px solid var(--glass-border);
+            margin: 12px 0;
+        }
+
+        .status-bound {
+            color: #10b981;
+        }
+
+        .status color: #ef-unbound {
+           4444;
+        }
+
+        /* Zoom Indicator */
+        .zoom-indicator {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 12px 20px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .zoom-indicator.visible {
+            opacity: 1;
+        }
+
+        .zoom-pulse {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--cyan-glow);
+            animation: pulse 2s infinite;
+        }
+
+        .zoom-text {
+            font-size: 0.8rem;
+            color: rgba(232, 230, 240, 0.8);
+            font-family: 'Courier New', monospace;
+        }
+
+        .zoom-value {
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Info Box */
+        .info-box {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--glass-border);
+            font-size: 0.7rem;
+            color: rgba(232, 230, 240, 0.4);
+            line-height: 1.6;
+            font-family: 'Courier New', monospace;
+        }
+
+        @media (max-width: 768px) {
+            .control-panel {
+                width: calc(100% - 40px);
+                left: 20px;
+                right: auto;
+                top: 100px;
+            }
+            .physics-info {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Exit Button -->
+    <button class="exit-btn" onclick="exitToHome()" title="Back to Home">
+        <svg viewBox="0 0 24 24">
+            <path d="M9 14L4 9l5-5"/>
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
+        </svg>
+    </button>
+
+    <!-- Control Panel -->
+    <div class="control-panel">
+        <div class="panel-title">
+            Orbital Physics
+            <span class="status-indicator" id="statusIndicator"></span>
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Initial Distance</span>
+                <span class="control-value" id="distValue">200 km</span>
+            </div>
+            <input type="range" id="initialDist" min="100" max="400" value="200">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Initial Velocity</span>
+                <span class="control-value" id="velValue">1.2 km/s</span>
+            </div>
+            <input type="range" id="initialVel" min="1" max="15" step="0.1" value="1.2">
+        </div>
+
+        <div class="control-group">
+            <div class="control-label">
+                <span>Sun Mass</span>
+                <span class="control-value" id="massValue">2000 M☉</span>
+            </div>
+            <input type="range" id="sunMass" min="100" max="5000" step="100" value="2000">
+        </div>
+
+        <button class="btn btn-primary" id="toggleBtn">Launch Satellite</button>
+        <button class="btn btn-secondary" id="resetBtn">Reset Environment</button>
+
+        <div class="toggle-container" id="vectorToggle">
+            <div class="toggle active" id="toggleSwitch">
+                <div class="toggle-slider"></div>
+            </div>
+            <span class="toggle-label">Show Force Vectors</span>
+        </div>
+
+        <div class="info-box">
+            Newton's Law: F = G(m₁m₂)/r²<br>
+            Current Acceleration: a = GM/r²<br>
+            Satellite Mass: Constant (m = 1)
+        </div>
+    </div>
+
+    <!-- Physics Info -->
+    <div class="physics-info">
+        <div class="physics-title">Physics Reference</div>
+        <div class="physics-item">
+            <span>Orbital V:</span>
+            <span class="physics-value" id="orbitalVel">--</span>
+        </div>
+        <div class="physics-item">
+            <span>Escape V:</span>
+            <span class="physics-value" id="escapeVel">--</span>
+        </div>
+        <hr class="physics-divider">
+        <div class="physics-item">
+            <span>Status:</span>
+            <span class="physics-value" id="orbitStatus">--</span>
+        </div>
+    </div>
+
+    <!-- Zoom Indicator -->
+    <div class="zoom-indicator" id="zoomIndicator">
+        <div class="zoom-pulse"></div>
+        <span class="zoom-text">
+            DEEP SPACE: <span class="zoom-value" id="zoomValue">1.00x</span>
+        </span>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        // Select sound for navigation
+        const selectSound = new Audio('../../media/Select_01.mp3');
+        selectSound.volume = 0.5;
+        
+        // Configuration
+        const TRAIL_LIMIT = 1200;
+        const SUN_RADIUS = 30;
+        const PLANET_RADIUS = 8;
+        const PHYSICS_SUBSTEPS = 10;
+        const STAR_COUNT = 8000;
+
+        // Elements
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const vectorToggle = document.getElementById('vectorToggle');
+        const toggleSwitch = document.getElementById('toggleSwitch');
+        
+        const initialDistInput = document.getElementById('initialDist');
+        const initialVelInput = document.getElementById('initialVel');
+        const sunMassInput = document.getElementById('sunMass');
+        
+        const distValue = document.getElementById('distValue');
+        const velValue = document.getElementById('velValue');
+        const massValue = document.getElementById('massValue');
+        const orbitalVel = document.getElementById('orbitalVel');
+        const escapeVel = document.getElementById('escapeVel');
+        const orbitStatus = document.getElementById('orbitStatus');
+        const zoomIndicator = document.getElementById('zoomIndicator');
+        const zoomValue = document.getElementById('zoomValue');
+
+        // State
+        let params = {
+            g: 0.1,
+            sunMass: 2000,
+            initialDist: 200,
+            initialVel: 1.2
+        };
+        
+        let isRunning = false;
+        let showVectors = true;
+        let planet = null;
+        let zoom = 1.0;
+        let targetZoom = 1.0;
+        let stars = [];
+        let prediction = [];
+
+        // Resize canvas
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initPlanet();
+        }
+
+        // Generate stars
+        function generateStars() {
+            stars = [];
+            const tints = ['#ffffff', '#fef3c7', '#dbeafe', '#fee2e2', '#bae6fd'];
+            
+            for (let i = 0; i < STAR_COUNT; i++) {
+                const r = Math.pow(Math.random(), 0.6) * 25000;
+                const theta = Math.random() * Math.PI * 2;
+                const isHero = Math.random() > 0.98;
+                
+                stars.push({
+                    x: r * Math.cos(theta),
+                    y: r * Math.sin(theta),
+                    size: isHero ? (Math.random() * 2.5 + 1.5) : (Math.random() * 1.5 + 0.1),
+                    opacity: Math.random() * 0.8 + 0.2,
+                    color: tints[Math.floor(Math.random() * tints.length)],
+                    glow: isHero,
+                    twinkleOffset: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        // Initialize planet
+        function initPlanet() {
+            planet = {
+                pos: { x: params.initialDist, y: 0 },
+                vel: { x: 0, y: -params.initialVel },
+                mass: 1,
+                trail: []
+            };
+            zoom = 1.0;
+            targetZoom = 1.0;
+            calculatePrediction();
+        }
+
+        // Calculate prediction trajectory
+        function calculatePrediction() {
+            if (isRunning) {
+                prediction = [];
+                return;
+            }
+
+            prediction = [];
+            let pX = params.initialDist;
+            let pY = 0;
+            let vX = 0;
+            let vY = -params.initialVel;
+            const m = 1;
+            const g = params.g;
+            const sunM = params.sunMass;
+            
+            const steps = 4000;
+            const dt = 1 / PHYSICS_SUBSTEPS;
+
+            for (let i = 0; i < steps; i++) {
+                const distSq = pX * pX + pY * pY + 100;
+                const dist = Math.sqrt(distSq);
+                
+                const forceMagnitude = (g * sunM * m) / distSq;
+                const acceleration = forceMagnitude / m;
+                
+                const ax = acceleration * (-pX / dist);
+                const ay = acceleration * (-pY / dist);
+
+                vX += ax * dt;
+                vY += ay * dt;
+
+                pX += vX * dt;
+                pY += vY * dt;
+
+                if (i % 8 === 0) {
+                    prediction.push({ x: pX, y: pY });
+                }
+
+                if (dist < SUN_RADIUS || dist > 15000) break;
+            }
+        }
+
+        // Update physics
+        function updatePhysics() {
+            const distSq = planet.pos.x * planet.pos.x + planet.pos.y * planet.pos.y + 100;
+            const dist = Math.sqrt(distSq);
+            
+            const forceMagnitude = (params.g * params.sunMass * planet.mass) / distSq;
+            const acceleration = forceMagnitude / planet.mass;
+            
+            const ax = acceleration * (-planet.pos.x / dist);
+            const ay = acceleration * (-planet.pos.y / dist);
+
+            const dt = 1 / PHYSICS_SUBSTEPS;
+            planet.vel.x += ax * dt;
+            planet.vel.y += ay * dt;
+
+            planet.pos.x += planet.vel.x * dt;
+            planet.pos.y += planet.vel.y * dt;
+
+            return forceMagnitude;
+        }
+
+        // Format scientific notation
+        function formatScientific(value) {
+            if (value === 0) return '0';
+            const exponent = Math.floor(Math.log10(Math.abs(value)));
+            const mantissa = value / Math.pow(10, exponent);
+            return `${mantissa.toFixed(2)} × 10${getSuper(exponent)}`;
+        }
+
+        // Convert to superscript
+        function getSuper(num) {
+            const superscripts = {
+                '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
+                '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+                '-': '⁻'
+            };
+            return num.toString().split('').map(c => superscripts[c] || c).join('');
+        }
+
+        // Draw arrow
+        function drawArrow(from, to, color, value, arrowLength, isMinLength) {
+            const dx = to.x - from.x;
+            const dy = to.y - from.y;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            
+            if (length < 0.1) return;
+            
+            const angle = Math.atan2(dy, dx);
+            
+            const baseHeadSize = 12;
+            const minHeadSize = 4;
+            const headSizeRatio = Math.max(0.3, Math.min(1, length / (100 * zoom)));
+            const headlen = Math.max(minHeadSize, baseHeadSize * headSizeRatio);
+            
+            const lineWidth = Math.max(1.5, Math.min(3, 1.5 + arrowLength / 100)) * zoom;
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y);
+            ctx.lineTo(to.x, to.y);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(to.x, to.y);
+            ctx.lineTo(to.x - headlen * Math.cos(angle - Math.PI / 6) * zoom, 
+                      to.y - headlen * Math.sin(angle - Math.PI / 6) * zoom);
+            ctx.lineTo(to.x - headlen * Math.cos(angle + Math.PI / 6) * zoom, 
+                      to.y - headlen * Math.sin(angle + Math.PI / 6) * zoom);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+
+            if (value !== undefined) {
+                const label = `F = ${formatScientific(value)} N`;
+                
+                ctx.fillStyle = color;
+                ctx.shadowBlur = 8 * zoom;
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+                
+                const baseFontSize = 14;
+                const fontSize = Math.max(10, Math.min(18, baseFontSize + arrowLength / 50));
+                ctx.font = `bold ${fontSize * zoom}px 'Courier New', monospace`;
+                ctx.fillText(label, to.x + 8 * zoom, to.y - 8 * zoom);
+                
+                if (isMinLength) {
+                    ctx.font = `${10 * zoom}px 'Courier New', monospace`;
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.fillText('(cannot shrink further)', to.x + 8 * zoom, to.y + 6 * zoom);
+                }
+                
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // Draw scene
+        function draw(time) {
+            const width = canvas.width;
+            const height = canvas.height;
+
+            ctx.fillStyle = '#050508';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.save();
+            ctx.translate(width / 2, height / 2);
+            ctx.scale(1 / zoom, 1 / zoom);
+
+            // Draw stars
+            stars.forEach(star => {
+                const twinkle = 0.8 + 0.2 * Math.sin(time / 500 + star.twinkleOffset);
+                ctx.globalAlpha = star.opacity * twinkle;
+                ctx.fillStyle = star.color;
+                
+                const visualSize = star.size * Math.max(1, Math.sqrt(zoom));
+                
+                if (star.glow) {
+                    ctx.shadowBlur = 8 * zoom;
+                    ctx.shadowColor = star.color;
+                }
+                
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, visualSize, 0, Math.PI * 2);
+                ctx.fill();
+                
+                if (star.glow) {
+                    ctx.shadowBlur = 0;
+                }
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Draw prediction trajectory
+            if (!isRunning && prediction.length > 1) {
+                ctx.beginPath();
+                ctx.setLineDash([8 * zoom, 8 * zoom]);
+                ctx.strokeStyle = 'rgba(0, 217, 255, 0.25)';
+                ctx.lineWidth = 1.5 * zoom;
+                ctx.moveTo(params.initialDist, 0);
+                for (let i = 0; i < prediction.length; i++) {
+                    ctx.lineTo(prediction[i].x, prediction[i].y);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Draw trail
+            if (planet.trail.length > 1) {
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(0, 217, 255, 0.4)';
+                ctx.lineWidth = 1.5 * zoom;
+                ctx.moveTo(planet.trail[0].x, planet.trail[0].y);
+                for (let i = 1; i < planet.trail.length; i++) {
+                    ctx.lineTo(planet.trail[i].x, planet.trail[i].y);
+                }
+                ctx.stroke();
+            }
+
+            // Draw sun
+            const sunGlow = ctx.createRadialGradient(0, 0, SUN_RADIUS, 0, 0, SUN_RADIUS * 6);
+            sunGlow.addColorStop(0, 'rgba(255, 215, 0, 0.6)');
+            sunGlow.addColorStop(0.5, 'rgba(255, 140, 0, 0.2)');
+            sunGlow.addColorStop(1, 'rgba(255, 215, 0, 0)');
+            ctx.fillStyle = sunGlow;
+            ctx.beginPath();
+            ctx.arc(0, 0, SUN_RADIUS * 6, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#ffd700';
+            ctx.shadowBlur = 40;
+            ctx.shadowColor = '#ff8c00';
+            ctx.beginPath();
+            ctx.arc(0, 0, SUN_RADIUS, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Draw planet
+            ctx.fillStyle = '#00d9ff';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00d9ff';
+            ctx.beginPath();
+            const visualPlanetRadius = Math.max(PLANET_RADIUS, 2.5 * zoom);
+            ctx.arc(planet.pos.x, planet.pos.y, visualPlanetRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Draw force vectors
+            if (showVectors) {
+                const dist = Math.sqrt(planet.pos.x * planet.pos.x + planet.pos.y * planet.pos.y + 1);
+                const f = (params.g * params.sunMass * planet.mass) / (dist * dist);
+                
+                const minArrowLength = 8;
+                const maxArrowLength = 250;
+                const scaleFactor = 8000;
+                
+                let arrowLength = f * scaleFactor;
+                let isMinLength = false;
+                
+                if (arrowLength < minArrowLength) {
+                    arrowLength = minArrowLength;
+                    isMinLength = true;
+                }
+                
+                if (arrowLength > maxArrowLength) {
+                    arrowLength = maxArrowLength;
+                }
+                
+                const vectorScale = arrowLength * zoom;
+                
+                const targetPos = {
+                    x: planet.pos.x * (1 - vectorScale/dist),
+                    y: planet.pos.y * (1 - vectorScale/dist),
+                };
+                
+                drawArrow(planet.pos, targetPos, '#ff2a9d', f, arrowLength, isMinLength);
+            }
+
+            ctx.restore();
+
+            // Update zoom indicator
+            if (zoom > 1.02) {
+                zoomIndicator.classList.add('visible');
+                zoomValue.textContent = zoom.toFixed(2) + 'x';
+            } else {
+                zoomIndicator.classList.remove('visible');
+            }
+        }
+
+        // Main loop
+        function loop(time) {
+            const zoomSpeed = isRunning ? 0.04 : 0.08;
+            zoom += (targetZoom - zoom) * zoomSpeed;
+            if (Math.abs(zoom - targetZoom) < 0.001) {
+                zoom = targetZoom;
+            }
+
+            if (isRunning && planet) {
+                for (let i = 0; i < PHYSICS_SUBSTEPS; i++) {
+                    updatePhysics();
+                }
+                
+                planet.trail.push({ ...planet.pos });
+                if (planet.trail.length > TRAIL_LIMIT) {
+                    planet.trail.shift();
+                }
+
+                const dist = Math.sqrt(planet.pos.x * planet.pos.x + planet.pos.y * planet.pos.y);
+
+                if (dist < SUN_RADIUS) {
+                    reset();
+                    return;
+                }
+
+                const horizontalMargin = (canvas.width / 2) * 0.75;
+                const verticalMargin = (canvas.height / 2) * 0.75;
+                const xScaled = Math.abs(planet.pos.x) / zoom;
+                const yScaled = Math.abs(planet.pos.y) / zoom;
+
+                if (xScaled > horizontalMargin || yScaled > verticalMargin) {
+                    const requiredZoomX = Math.abs(planet.pos.x) / horizontalMargin;
+                    const requiredZoomY = Math.abs(planet.pos.y) / verticalMargin;
+                    targetZoom = Math.max(targetZoom, requiredZoomX, requiredZoomY);
+                }
+            } else if (!isRunning) {
+                targetZoom = 1.0;
+            }
+
+            draw(time);
+            requestAnimationFrame(loop);
+        }
+
+        // Update UI
+        function updateUI() {
+            distValue.textContent = params.initialDist.toFixed(0) + ' km';
+            velValue.textContent = params.initialVel.toFixed(1) + ' km/s';
+            massValue.textContent = params.sunMass + ' M☉';
+
+            const orbVel = Math.sqrt((params.g * params.sunMass) / params.initialDist);
+            const escVel = Math.sqrt(2 * params.g * params.sunMass / params.initialDist);
+            
+            orbitalVel.textContent = `≈ ${orbVel.toFixed(2)}`;
+            escapeVel.textContent = `≈ ${escVel.toFixed(2)}`;
+            
+            if (params.initialVel > escVel) {
+                orbitStatus.textContent = 'Unbound (Escape)';
+                orbitStatus.className = 'physics-value status-unbound';
+            } else {
+                orbitStatus.textContent = 'Bound (Orbit)';
+                orbitStatus.className = 'physics-value status-bound';
+            }
+
+            if (isRunning) {
+                statusIndicator.classList.add('running');
+                statusIndicator.classList.remove('paused');
+                toggleBtn.classList.add('paused');
+                toggleBtn.textContent = 'Pause Simulation';
+                initialDistInput.disabled = true;
+                initialVelInput.disabled = true;
+                sunMassInput.disabled = true;
+            } else {
+                statusIndicator.classList.remove('running');
+                statusIndicator.classList.add('paused');
+                toggleBtn.classList.remove('paused');
+                toggleBtn.textContent = 'Launch Satellite';
+                initialDistInput.disabled = false;
+                initialVelInput.disabled = false;
+                sunMassInput.disabled = false;
+            }
+        }
+
+        // Reset
+        function reset() {
+            isRunning = false;
+            initPlanet();
+            updateUI();
+        }
+
+        // Exit to home
+        function exitToHome() {
+            selectSound.currentTime = 0;
+            selectSound.play().catch(e => {});
+            
+            document.body.style.transition = 'opacity 0.5s';
+            document.body.style.opacity = '0';
+            setTimeout(() => {
+                window.location.href = '../../index.html';
+            }, 500);
+        }
+
+        // Event listeners
+        toggleBtn.addEventListener('click', () => {
+            isRunning = !isRunning;
+            if (isRunning) {
+                selectSound.currentTime = 0;
+                selectSound.play().catch(e => {});
+                calculatePrediction();
+            } else {
+                calculatePrediction();
+            }
+            updateUI();
+        });
+
+        resetBtn.addEventListener('click', () => {
+            selectSound.currentTime = 0;
+            selectSound.play().catch(e => {});
+            reset();
+        });
+
+        vectorToggle.addEventListener('click', () => {
+            showVectors = !showVectors;
+            if (showVectors) {
+                toggleSwitch.classList.add('active');
+            } else {
+                toggleSwitch.classList.remove('active');
+            }
+        });
+
+        initialDistInput.addEventListener('input', (e) => {
+            params.initialDist = Number(e.target.value);
+            initPlanet();
+            updateUI();
+        });
+
+        initialVelInput.addEventListener('input', (e) => {
+            params.initialVel = Number(e.target.value);
+            initPlanet();
+            updateUI();
+        });
+
+        sunMassInput.addEventListener('input', (e) => {
+            params.sunMass = Number(e.target.value);
+            initPlanet();
+            updateUI();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Initialize
+        resizeCanvas();
+        generateStars();
+        initPlanet();
+        updateUI();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# SYPhysics Update Log
+
+## 3. 添加 Charging 模拟器
+- 在主页添加 Charging 卡片
+- 创建 simulators/charging/charging.html (空白，仅返回按钮)
+
+## 2. 修复 enterSimulator/enterOrbitSimulator 未定义
+- 修复 </script> 标签缺失问题
+
+## 1. 去除 circular-motion
+- 删除 simulators/circular-motion/circular-motion.html
+- 删除主页上的 Circular Motion 卡片
+- 删除 unlockSimulator('circularSimulatorCard')
+- 删除 enterCircularSimulator() 函数
+
+## 初始理解
+- 主页面 index.html: 原本3个模拟器入口（1D碰撞、轨道运动、圆周运动）
+- 星空主题UI，玻璃态效果，背景音乐
+- PIN锁定系统（PIN: 041331）

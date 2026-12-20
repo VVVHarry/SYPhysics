@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Charging - SYPhysics</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sky-today: #A8D4E6;
+            --sky-horizon: #E8EEF4;
+            --cloud-white: rgba(255, 255, 255, 0.9);
+            --sun-yellow: #FFF4C4;
+            --sun-glow: rgba(255, 248, 230, 0.4);
+            --grass-earth: #5D4E37;
+            --grass-dark: #3D6018;
+            --grass-mid: #8FAD5C;
+            --grass-light: #5A8032;
+            --text-dark: #2C3E50;
+            --glass-bg: rgba(255, 255, 255, 0.65);
+            --glass-border: rgba(0, 0, 0, 0.08);
+            --gold-accent: #D4A84B;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        .sky {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background: linear-gradient(180deg, 
+                #6BB3D9 0%,
+                #9BC5DC 30%,
+                #BFD6E2 55%,
+                var(--sky-horizon) 75%,
+                #F5F0E8 100%);
+        }
+
+        .sun {
+            position: fixed;
+            top: 8%;
+            right: 15%;
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle, var(--sun-yellow) 0%, var(--sun-glow) 50%, transparent 70%);
+            border-radius: 50%;
+            z-index: 1;
+            animation: sun-pulse 8s ease-in-out infinite;
+        }
+
+        @keyframes sun-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.9; }
+        }
+
+        .clouds {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .cloud {
+            position: absolute;
+            background: var(--cloud-white);
+            border-radius: 100px;
+            filter: blur(1px);
+            animation: cloud-float linear infinite;
+        }
+
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: inherit;
+            border-radius: 50%;
+        }
+
+        .cloud-1 { width: 180px; height: 50px; top: 12%; left: -180px; animation-duration: 55s; }
+        .cloud-1::before { width: 80px; height: 80px; top: -35px; left: 25px; }
+        .cloud-1::after { width: 60px; height: 60px; top: -25px; left: 80px; }
+
+        .cloud-2 { width: 140px; height: 40px; top: 22%; left: -140px; animation-duration: 70s; animation-delay: -25s; opacity: 0.8; filter: blur(2px); }
+        .cloud-2::before { width: 60px; height: 60px; top: -28px; left: 20px; }
+        .cloud-2::after { width: 45px; height: 45px; top: -20px; left: 65px; }
+
+        .cloud-3 { width: 160px; height: 45px; top: 8%; left: -160px; animation-duration: 60s; animation-delay: -45s; opacity: 0.7; }
+        .cloud-3::before { width: 70px; height: 70px; top: -30px; left: 22px; }
+        .cloud-3::after { width: 50px; height: 50px; top: -22px; left: 75px; }
+
+        @keyframes cloud-float {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(calc(100vw + 250px)); }
+        }
+
+        .ground {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 30%;
+            z-index: 1;
+            background: linear-gradient(to top, var(--grass-mid) 85%, transparent 100%);
+        }
+
+        .grass-layer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 93%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .grass-blade {
+            position: absolute;
+            background: var(--grass-light);
+            border-radius: 50% 50% 0 0;
+            transform-origin: bottom center;
+            animation: grass-sway ease-in-out infinite;
+        }
+
+        @keyframes grass-sway {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+
+        .exit-btn {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            width: 50px;
+            height: 50px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .exit-btn:hover {
+            transform: scale(1.1);
+            border-color: var(--gold-accent);
+            box-shadow: 0 8px 30px rgba(212, 168, 75, 0.25);
+        }
+
+        .exit-btn svg {
+            width: 22px;
+            height: 22px;
+            fill: none;
+            stroke: var(--text-dark);
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+    </style>
+</head>
+<body>
+    <div class="sky"></div>
+    <div class="sun"></div>
+    <div class="clouds">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <div class="cloud cloud-3"></div>
+    </div>
+    <div class="ground"></div>
+    <div class="grass-layer" id="grassLayer"></div>
+
+    <button class="exit-btn" onclick="exitToHome()" title="Back to Home">
+        <svg viewBox="0 0 24 24">
+            <path d="M9 14L4 9l5-5"/>
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
+        </svg>
+    </button>
+
+    <script>
+        const selectSound = new Audio('../../media/Select_01.mp3');
+        selectSound.volume = 0.5;
+        
+        function exitToHome() {
+            selectSound.currentTime = 0;
+            selectSound.play().catch(e => {});
+            document.body.style.transition = 'opacity 0.5s';
+            document.body.style.opacity = '0';
+            setTimeout(() => {
+                window.location.href = '../../index.html';
+            }, 500);
+        }
+
+        const layer = document.getElementById('grassLayer');
+        const numBlades = 1500;
+        
+        for (let i = 0; i < numBlades; i++) {
+            const blade = document.createElement('div');
+            blade.className = 'grass-blade';
+            
+            // Evenly spread across width
+            const xPos = (i / numBlades * 100) + (Math.random() * 0.4 - 0.2);
+            blade.style.left = xPos + '%';
+            
+            // Spread across entire grass area
+            const verticalPos = Math.random() * 30;
+            blade.style.bottom = verticalPos + '%';
+            
+            // Height (150% of original: 7.5-22.5px)
+            const height = Math.random() * 15 + 7.5;
+            blade.style.height = height + 'px';
+            
+            const width = Math.random() * 1.5 + 1;
+            blade.style.width = width + 'px';
+            
+            blade.style.animationDuration = (Math.random() * 0.8 + 0.4) + 's';
+            blade.style.animationDelay = (Math.random() * 1.2) + 's';
+            blade.style.opacity = Math.random() * 0.25 + 0.65;
+            
+            layer.appendChild(blade);
+        }
+    </script>
+</body>
+</html>

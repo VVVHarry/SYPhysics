@@ -1,0 +1,2662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1D Collisions - SYPhysics</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%23ffd700'/%3E%3Cstop offset='100%25' style='stop-color:%23ff2a9d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='48' fill='url(%23g)'/%3E%3Ccircle cx='35' cy='50' r='14' fill='white' opacity='0.9'/%3E%3Ccircle cx='65' cy='50' r='20' fill='white' opacity='0.6'/%3E%3C/svg%3E">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --void-black: #050508;
+            --deep-space: #0a0a12;
+            --cosmic-purple: #1a0f2e;
+            --nebula-violet: #2d1b4e;
+            --starlight: #e8e6f0;
+            --gold-accent: #ffd700;
+            --cyan-glow: #00d9ff;
+            --magenta-burst: #ff2a9d;
+            --glass-bg: rgba(20, 20, 35, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --small-ball-color: linear-gradient(135deg, #ff6b35, #ff8c42);
+            --large-ball-color: linear-gradient(135deg, #4ecdc4, #44a3aa);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--void-black);
+            color: var(--starlight);
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Infinite background layer - very large, moves with camera */
+        .infinite-bg {
+            position: absolute;
+            top: -10000px;
+            left: -10000px;
+            width: 20000px;
+            height: 20000px;
+            z-index: 0;
+            background: var(--void-black);
+        }
+
+        .starfield {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 4s infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 0.8; }
+        }
+
+        .starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Simulation world - infinite canvas container */
+        .simulation-world {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+            overflow: hidden;
+        }
+        
+        /* Infinite content layer that moves with camera */
+        .world-content {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 1px;
+            height: 1px;
+            transform-origin: 0 0;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 4s infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 0.8; }
+        }
+
+        /* Exit Button */
+        .exit-btn {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            width: 50px;
+            height: 50px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+
+        .exit-btn:hover {
+            background: rgba(255, 107, 53, 0.2);
+            border-color: rgba(255, 107, 53, 0.5);
+            transform: scale(1.1);
+        }
+
+        .exit-btn svg {
+            width: 24px;
+            height: 24px;
+            stroke: var(--starlight);
+            stroke-width: 2;
+            fill: none;
+        }
+
+        /* Main Simulation Container */
+        .simulation-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Canvas - Full viewport size, draws world with camera offset */
+        #simulationCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+        }
+
+        #simulationCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            display: block;
+            transform-origin: center center;
+            transition: transform 0.1s ease-out;
+        }
+
+        /* Container for scaling */
+        .canvas-wrapper {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-origin: center center;
+            transition: transform 0.1s ease-out;
+        }
+
+        /* Physics Track Line - Hidden, we draw it on canvas instead */
+        .physics-track {
+            display: none;
+        }
+
+        /* Bottom Control Panel - Glassmorphism */
+        .control-panel {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            z-index: 100;
+            box-shadow: 
+                0 20px 60px rgba(0, 0, 0, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            max-width: 90vw;
+            overflow-x: auto;
+        }
+
+        /* Launch/Play Button */
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, var(--gold-accent), #ff8c00);
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+            box-shadow: 0 5px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .control-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 30px rgba(255, 215, 0, 0.5);
+        }
+
+        .control-btn:disabled {
+            background: rgba(255, 255, 255, 0.1);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .control-btn svg {
+            width: 28px;
+            height: 28px;
+            fill: var(--void-black);
+        }
+
+        /* Timeline Slider */
+        .timeline-container {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .timeline-label {
+            font-size: 0.8rem;
+            color: rgba(232, 230, 240, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .timeline-track-container {
+            position: relative;
+            width: 100%;
+            height: 30px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .timeline-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+            cursor: pointer;
+            pointer-events: none;
+        }
+
+        .timeline-thumb {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 18px;
+            height: 18px;
+            background: var(--gold-accent);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+            cursor: grab;
+            transition: transform 0.2s;
+            left: 0;
+        }
+
+        .timeline-thumb:hover {
+            transform: translate(-50%, -50%) scale(1.2);
+        }
+
+        .timeline-thumb.dragging {
+            cursor: grabbing;
+            transform: translate(-50%, -50%) scale(1.3);
+        }
+
+        /* Reset Button */
+        .reset-btn {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--glass-border);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+
+        .reset-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.2);
+            transform: rotate(180deg);
+        }
+
+        .reset-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* Mode Switch Button */
+        .mode-btn {
+            padding: 10px 20px;
+            background: rgba(255, 215, 0, 0.2);
+            border: 1px solid rgba(255, 215, 0, 0.5);
+            border-radius: 20px;
+            color: var(--gold-accent);
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .mode-btn:hover {
+            background: rgba(255, 215, 0, 0.3);
+            transform: scale(1.05);
+        }
+
+        .mode-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .mode-btn.manual-mode {
+            background: rgba(0, 217, 255, 0.2);
+            border-color: rgba(0, 217, 255, 0.5);
+            color: var(--cyan-glow);
+        }
+
+        .mode-btn.manual-mode:hover {
+            background: rgba(0, 217, 255, 0.3);
+        }
+
+        .reset-btn svg {
+            width: 22px;
+            height: 22px;
+            stroke: var(--starlight);
+            stroke-width: 2;
+            fill: none;
+        }
+
+        /* Playback Speed Control */
+        .speed-control {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 120px;
+        }
+
+        .speed-label {
+            font-size: 0.8rem;
+            color: rgba(232, 230, 240, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .speed-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: var(--cyan-glow);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        /* Right Side Control Panel */
+        .side-panel {
+            position: fixed;
+            bottom: 130px;
+            right: 30px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 25px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 200px;
+        }
+
+        .side-control {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .side-control.disabled {
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        .side-label {
+            font-size: 0.75rem;
+            color: rgba(232, 230, 240, 0.7);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .side-value {
+            color: var(--gold-accent);
+            font-weight: 600;
+        }
+
+        .side-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .side-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: var(--magenta-burst);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        /* Top Right Stats Panel */
+        .stats-panel {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            z-index: 100;
+            min-width: 280px;
+            user-select: none;
+            transition: box-shadow 0.3s ease;
+        }
+
+        .stats-panel.dragging {
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+            cursor: grabbing;
+        }
+
+        .stats-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 25px;
+            cursor: grab;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.3s ease;
+        }
+
+        .stats-header:hover {
+            border-bottom-color: var(--glass-border);
+        }
+
+        .stats-panel.dragging .stats-header {
+            cursor: grabbing;
+        }
+
+        .stats-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1rem;
+            color: var(--gold-accent);
+            text-align: center;
+            letter-spacing: 0.1em;
+            flex: 1;
+        }
+
+        .stats-toggle {
+            width: 30px;
+            height: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--glass-border);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            margin-left: 10px;
+        }
+
+        .stats-toggle:hover {
+            background: rgba(255, 215, 0, 0.2);
+            border-color: rgba(255, 215, 0, 0.5);
+        }
+
+        .stats-toggle svg {
+            width: 16px;
+            height: 16px;
+            stroke: var(--starlight);
+            stroke-width: 2;
+            fill: none;
+            transition: transform 0.3s ease;
+        }
+
+        .stats-panel.collapsed .stats-toggle svg {
+            transform: rotate(180deg);
+        }
+
+        .stats-content {
+            padding: 0 25px 25px;
+            overflow: hidden;
+            transition: max-height 0.3s ease, padding 0.3s ease, opacity 0.3s ease;
+            max-height: 500px;
+            opacity: 1;
+        }
+
+        .stats-panel.collapsed .stats-content {
+            max-height: 0;
+            padding: 0 25px;
+            opacity: 0;
+        }
+
+        .stat-item {
+            margin-bottom: 15px;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: rgba(232, 230, 240, 0.6);
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .stat-bar-container {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .stat-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.1s linear;
+        }
+
+        .stat-bar.small-ball { background: linear-gradient(90deg, #ff6b35, #ff8c42); }
+        .stat-bar.large-ball { background: linear-gradient(90deg, #4ecdc4, #44a3aa); }
+        .stat-bar.system { background: linear-gradient(90deg, var(--gold-accent), #ff8c00); }
+
+        /* Momentum bar styles - center at 0 */
+        .stat-bar-container.momentum {
+            position: relative;
+            overflow: visible;
+        }
+
+        .momentum-center {
+            position: absolute;
+            left: 50%;
+            top: -2px;
+            bottom: -2px;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(-50%);
+            z-index: 1;
+        }
+
+        .momentum-bar {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            transition: width 0.1s linear, left 0.1s linear;
+        }
+
+        .momentum-bar.negative {
+            left: auto;
+            right: 50%;
+        }
+
+        /* Mass edit controls */
+        .mass-control {
+            position: fixed;
+            z-index: 100;
+            cursor: ew-resize;
+            user-select: none;
+            transition: opacity 0.3s;
+        }
+
+        .mass-control.disabled {
+            cursor: default;
+            pointer-events: none;
+        }
+
+        .mass-box {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: 600;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.8);
+            min-width: 60px;
+            text-align: center;
+            transition: border-color 0.3s, background 0.3s;
+        }
+
+        .mass-control:not(.disabled) .mass-box:hover {
+            border-color: var(--gold-accent);
+            background: rgba(0, 0, 0, 0.9);
+        }
+        
+        .mass-control.disabled .mass-box {
+            border: none;
+            background: transparent;
+        }
+
+        .mass-input {
+            background: transparent;
+            border: none;
+            color: inherit;
+            font: inherit;
+            width: 100%;
+            text-align: center;
+            outline: none;
+        }
+
+        /* Screen lock overlay */
+        .screen-lock-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .screen-lock-text {
+            font-family: 'Cinzel', serif;
+            font-size: 2rem;
+            color: var(--gold-accent);
+            text-align: center;
+            margin-bottom: 20px;
+            letter-spacing: 0.1em;
+        }
+
+        .screen-lock-subtext {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.7);
+            text-align: center;
+            max-width: 400px;
+            line-height: 1.6;
+        }
+
+        /* Scrollbar for control panel */
+        .control-panel::-webkit-scrollbar {
+            height: 4px;
+        }
+
+        .control-panel::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .control-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .stats-panel {
+                top: 100px;
+                right: 20px;
+                min-width: 220px;
+            }
+
+            .side-panel {
+                bottom: 130px;
+                right: 20px;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .stats-panel, .side-panel {
+                position: relative;
+                top: auto;
+                right: auto;
+                bottom: auto;
+                margin: 20px;
+            }
+
+            .canvas-area {
+                padding: 60px 40px 100px 40px;
+                min-height: 250px;
+            }
+
+            .control-panel {
+                position: relative;
+                bottom: auto;
+                left: auto;
+                transform: none;
+                margin: 20px;
+                width: calc(100% - 40px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Exit Button -->
+    <button class="exit-btn" onclick="exitToHome()" title="Back to Home">
+        <svg viewBox="0 0 24 24">
+            <path d="M9 14L4 9l5-5"/>
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
+        </svg>
+    </button>
+
+    <!-- Mass Edit Controls -->
+    <div class="mass-control" id="smallMassControl">
+        <div class="mass-box">
+            m = <span id="smallMassDisplay">1.00</span>
+        </div>
+    </div>
+    <div class="mass-control" id="largeMassControl">
+        <div class="mass-box">
+            m = <span id="largeMassDisplay">8.00</span>
+        </div>
+    </div>
+
+    <!-- Screen Lock Overlay (hidden by default) -->
+    <div class="screen-lock-overlay" id="screenLockOverlay" style="display: none;">
+        <div class="screen-lock-text">INSUFFICIENT SPACE</div>
+        <div class="screen-lock-subtext">
+            The balls are too close together.<br>
+            Please widen your browser window<br>
+            or rotate to landscape mode.
+        </div>
+    </div>
+
+    <!-- Simulation World - Viewport container -->
+    <div class="simulation-world" id="simulationWorld">
+        <!-- World Content - Moves with camera -->
+        <div class="world-content" id="worldContent">
+            <!-- Infinite background -->
+            <div class="infinite-bg" id="infiniteBg"></div>
+            
+            <!-- Canvas for simulation -->
+            <canvas id="simulationCanvas"></canvas>
+        </div>
+    </div>
+
+    <!-- Bottom Control Panel -->
+    <div class="control-panel">
+        <button class="control-btn" id="launchBtn" onclick="handleLaunchClick()" title="Launch">
+            <svg viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+            </svg>
+        </button>
+
+        <div class="timeline-container" id="timelineContainer" style="display: none;">
+            <div class="timeline-label">
+                <span>Timeline</span>
+                <span id="timeDisplay">0.00s</span>
+            </div>
+            <div class="timeline-track-container" id="timelineTrackContainer">
+                <canvas id="timelineCanvas" class="timeline-canvas"></canvas>
+                <div class="timeline-thumb" id="timelineThumb"></div>
+            </div>
+        </div>
+
+        <button class="reset-btn" id="resetBtn" onclick="resetSimulation()" disabled title="Reset">
+            <svg viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+            </svg>
+        </button>
+
+        <div class="speed-control">
+            <div class="speed-label">
+                <span>Playback Speed</span>
+                <span id="speedDisplay">1.0x</span>
+            </div>
+            <input type="range" class="speed-slider" id="speedSlider" min="0.1" max="1" value="1" step="0.1">
+        </div>
+
+        <!-- Mode Switch Button -->
+        <button class="mode-btn" id="modeBtn" onclick="toggleMode()" title="Switch Mode">
+            <span id="modeText">Manual</span>
+        </button>
+    </div>
+
+    <!-- Right Side Controls -->
+    <div class="side-panel">
+        <div class="side-control" id="launchSpeedControl">
+            <div class="side-label">
+                <span>Launch Speed</span>
+                <span class="side-value" id="launchSpeedDisplay">300 px/s</span>
+            </div>
+            <input type="range" class="side-slider" id="launchSpeedSlider" min="0.20" max="5.00" value="1.00" step="0.01">
+        </div>
+
+        <div class="side-control" id="restitutionControl">
+            <div class="side-label">
+                <span>Restitution (e)</span>
+                <span class="side-value" id="restitutionDisplay">1.00</span>
+            </div>
+            <input type="range" class="side-slider" id="restitutionSlider" min="0" max="1" value="1" step="0.01">
+        </div>
+    </div>
+
+    <!-- Top Right Stats Panel -->
+    <div class="stats-panel" id="statsPanel">
+        <div class="stats-header" id="statsHeader">
+            <h3 class="stats-title">PHYSICS DATA</h3>
+            <button class="stats-toggle" id="statsToggle" title="Toggle Panel">
+                <svg viewBox="0 0 24 24">
+                    <path d="M6 15l6-6 6 6"/>
+                </svg>
+            </button>
+        </div>
+        
+        <div class="stats-content" id="statsContent">
+            <!-- 红球动能 -->
+            <div class="stat-item">
+                <div class="stat-label">
+                    <span>Red Ball KE</span>
+                    <span id="smallEnergyVal">0.00 J</span>
+                </div>
+                <div class="stat-bar-container">
+                    <div class="stat-bar small-ball" id="smallEnergyBar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 蓝球动能 -->
+            <div class="stat-item">
+                <div class="stat-label">
+                    <span>Blue Ball KE</span>
+                    <span id="largeEnergyVal">0.00 J</span>
+                </div>
+                <div class="stat-bar-container">
+                    <div class="stat-bar large-ball" id="largeEnergyBar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 总动能 -->
+            <div class="stat-item">
+                <div class="stat-label">
+                    <span>Total KE</span>
+                    <span id="systemEnergyVal">0.00 J</span>
+                </div>
+                <div class="stat-bar-container">
+                    <div class="stat-bar system" id="systemEnergyBar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 红球动量 -->
+            <div class="stat-item">
+                <div class="stat-label">
+                    <span>Red Ball p</span>
+                    <span id="smallMomentumVal">0.00 kg·m/s</span>
+                </div>
+                <div class="stat-bar-container momentum">
+                    <div class="momentum-center"></div>
+                    <div class="stat-bar small-ball momentum-bar" id="smallMomentumBar" style="width: 0%; left: 50%"></div>
+                </div>
+            </div>
+
+            <!-- 蓝球动量 -->
+            <div class="stat-item">
+                <div class="stat-label">
+                    <span>Blue Ball p</span>
+                    <span id="largeMomentumVal">0.00 kg·m/s</span>
+                </div>
+                <div class="stat-bar-container momentum">
+                    <div class="momentum-center"></div>
+                    <div class="stat-bar large-ball momentum-bar" id="largeMomentumBar" style="width: 0%; left: 50%"></div>
+                </div>
+            </div>
+
+            <!-- 总动量 -->
+            <div class="stat-item">
+                <div class="stat-label">
+                    <span>Total p</span>
+                    <span id="systemMomentumVal">0.00 kg·m/s</span>
+                </div>
+                <div class="stat-bar-container momentum">
+                    <div class="momentum-center"></div>
+                    <div class="stat-bar system momentum-bar" id="systemMomentumBar" style="width: 0%; left: 50%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // PHYSICS ENGINE - 1D COLLISION SIMULATION
+        // ============================================
+        
+        class PhysicsEngine {
+            constructor() {
+                // Density constant (mass per unit volume)
+                // Using reference: mass=1 -> radius=30px
+                // V = 4/3 * π * 30³ ≈ 113097
+                // ρ = m/V = 1/113097 ≈ 0.00000884
+                this.density = 0.00000884;
+                
+                // Ball masses (editable)
+                this.smallMass = 1.00;  // m_small = 1 unit (default)
+                this.largeMass = 8.00;  // m_large = 8 units (default)
+                
+                // Calculate radii from masses
+                this.smallRadius = this.calculateRadiusFromMass(this.smallMass);
+                this.largeRadius = this.calculateRadiusFromMass(this.largeMass);
+                
+                // Initial positions
+                this.trackY = 0;
+                this.initialSmallX = 80;  // Almost at left edge
+                this.initialLargeX = 0;  // Will be set to center of screen
+                
+                // Vertical positions - small ball above large ball
+                this.smallBallY = 0;  // Will be set to upper position
+                this.largeBallY = 0;  // Will be set to lower position
+                
+                // Current state
+                this.smallBall = {
+                    x: this.initialSmallX,
+                    y: 0,
+                    v: 0
+                };
+                
+                this.largeBall = {
+                    x: 0,
+                    y: 0,
+                    v: 0
+                };
+                
+                // Simulation parameters
+                this.restitution = 1.0;  // e = 1 for perfectly elastic
+                this.launchSpeedMultiplier = 1.0;
+                this.baseLaunchSpeed = 300;  // pixels per second
+                
+                // Collision state
+                this.isColliding = false;
+                this.collisionStartTime = 0;
+                this.collisionDuration = 0.03;  // seconds - collision detection window
+                this.collisionTime = null;  // Time when collision occurred (for timeline)
+                
+                // Frame history for timeline
+                this.frameHistory = [];
+                this.currentTime = 0;
+                this.isRunning = false;
+                this.isPaused = false;
+            }
+            
+            // Calculate radius from mass using density formula
+            // m = ρ * V = ρ * (4/3) * π * r³
+            // r = (3m / (4πρ))^(1/3)
+            calculateRadiusFromMass(mass) {
+                const radius = Math.pow((3 * mass) / (4 * Math.PI * this.density), 1/3);
+                return radius;
+            }
+            
+            // Update radii when masses change
+            updateRadii() {
+                this.smallRadius = this.calculateRadiusFromMass(this.smallMass);
+                this.largeRadius = this.calculateRadiusFromMass(this.largeMass);
+            }
+            
+            // Set mass for small ball
+            setSmallMass(mass) {
+                this.smallMass = Math.max(0.2, Math.min(20.0, mass));
+                this.updateRadii();
+            }
+            
+            // Set mass for large ball
+            setLargeMass(mass) {
+                this.largeMass = Math.max(0.2, Math.min(20.0, mass));
+                this.updateRadii();
+            }
+            
+            initialize(canvasWidth, canvasHeight) {
+                this.initialLargeX = canvasWidth * 0.5;  // Center of screen
+                // Both balls on same Y position (1D collision)
+                const centerY = canvasHeight / 2;
+                this.smallBallY = centerY;
+                this.largeBallY = centerY;
+
+                this.reset();
+            }
+            
+            reset() {
+                this.smallBall.x = this.initialSmallX;
+                this.smallBall.y = this.smallBallY;
+                this.smallBall.v = 0;
+                
+                this.largeBall.x = this.initialLargeX;
+                this.largeBall.y = this.largeBallY;
+                this.largeBall.v = 0;
+                
+                this.isColliding = false;
+                this.collisionTime = null;
+                this.currentTime = 0;
+                this.frameHistory = [];
+                this.isRunning = false;
+                this.isPaused = false;
+            }
+            
+            launch() {
+                const launchSpeed = this.baseLaunchSpeed * this.launchSpeedMultiplier;
+                this.smallBall.v = launchSpeed;
+                this.isRunning = true;
+                this.isPaused = false;
+                
+                // Record initial frame
+                this.recordFrame();
+            }
+            
+            recordFrame() {
+                this.frameHistory.push({
+                    time: this.currentTime,
+                    smallX: this.smallBall.x,
+                    smallY: this.smallBall.y,
+                    smallV: this.smallBall.v,
+                    largeX: this.largeBall.x,
+                    largeY: this.largeBall.y,
+                    largeV: this.largeBall.v,
+                    isColliding: this.isColliding
+                });
+            }
+            
+            update(dt) {
+                if (!this.isRunning || this.isPaused) return;
+
+                this.currentTime += dt;
+
+                // Check for collision
+                const horizontalDistance = this.largeBall.x - this.smallBall.x;
+                const minDistance = this.smallRadius + this.largeRadius;
+
+                if (horizontalDistance <= minDistance && this.smallBall.v > this.largeBall.v) {
+                    // Collision occurring
+                    if (!this.isColliding) {
+                        this.isColliding = true;
+                        this.collisionStartTime = this.currentTime;
+                        // Record collision time on first contact
+                        if (this.collisionTime === null) {
+                            this.collisionTime = this.currentTime;
+                        }
+                        // Play collision sound
+                        playCollisionSound();
+                        // Apply impulse immediately
+                        this.resolveCollision();
+                    }
+                } else {
+                    this.isColliding = false;
+                }
+
+                // Update positions
+                this.smallBall.x += this.smallBall.v * dt;
+                this.largeBall.x += this.largeBall.v * dt;
+
+                // Record frame
+                this.recordFrame();
+                
+                // Note: Simulation continues indefinitely - camera system handles view
+            }
+            
+            resolveCollision() {
+                // Conservation of momentum: m1*v1 + m2*v2 = m1*v1' + m2*v2'
+                // Coefficient of restitution: e = (v2' - v1') / (v1 - v2)
+                
+                const m1 = this.smallMass;
+                const m2 = this.largeMass;
+                const v1 = this.smallBall.v;
+                const v2 = this.largeBall.v;
+                const e = this.restitution;
+                
+                // v1' = [(m1 - e*m2)*v1 + (1+e)*m2*v2] / (m1 + m2)
+                // v2' = [(1+e)*m1*v1 + (m2 - e*m1)*v2] / (m1 + m2)
+                
+                const v1New = ((m1 - e * m2) * v1 + (1 + e) * m2 * v2) / (m1 + m2);
+                const v2New = ((1 + e) * m1 * v1 + (m2 - e * m1) * v2) / (m1 + m2);
+                
+                this.smallBall.v = v1New;
+                this.largeBall.v = v2New;
+            }
+            
+            setFrame(frameIndex) {
+                if (frameIndex < 0 || frameIndex >= this.frameHistory.length) return;
+
+                const frame = this.frameHistory[frameIndex];
+                this.currentTime = frame.time;
+                this.smallBall.x = frame.smallX;
+                this.smallBall.y = frame.smallY;
+                this.smallBall.v = frame.smallV;
+                this.largeBall.x = frame.largeX;
+                this.largeBall.y = frame.largeY;
+                this.largeBall.v = frame.largeV;
+                this.isColliding = frame.isColliding;
+            }
+            
+            // Calculate physics values
+            getSmallKineticEnergy() {
+                return 0.5 * this.smallMass * this.smallBall.v * this.smallBall.v / 10000;  // Scale down
+            }
+            
+            getLargeKineticEnergy() {
+                return 0.5 * this.largeMass * this.largeBall.v * this.largeBall.v / 10000;  // Scale down
+            }
+            
+            getSystemKineticEnergy() {
+                return this.getSmallKineticEnergy() + this.getLargeKineticEnergy();
+            }
+            
+            getSmallMomentum() {
+                return this.smallMass * this.smallBall.v / 100;  // Scale down
+            }
+            
+            getLargeMomentum() {
+                return this.largeMass * this.largeBall.v / 100;  // Scale down
+            }
+            
+            getSystemMomentum() {
+                return this.getSmallMomentum() + this.getLargeMomentum();
+            }
+        }
+
+        // ============================================
+        // RENDERING ENGINE
+        // ============================================
+        
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+        const physics = new PhysicsEngine();
+        
+        // Audio Context for collision sound
+        let audioContext = null;
+        
+        // Mode and manual throw variables
+        let isAutoMode = true;  // true = auto mode, false = manual mode
+        let isDraggingBall = false;
+        let dragStartX = 0;
+        let dragStartTime = 0;
+        let dragCurrentX = 0;
+        let ballStartX = 0;
+        let dragVelocity = 0;  // Instantaneous velocity during drag
+        let lastDragX = 0;
+        let lastDragTime = 0;
+        let isReturning = false;  // Ball returning animation flag
+        let returnStartTime = 0;
+        let returnStartX = 0;
+        let hasLaunched = false;  // Track if ball has been launched (for manual mode)
+        
+        // Stats tracking variables
+        let maxEnergyRecorded = 10;  // Track max energy for bar scaling
+        
+        // Mass editing variables
+        let isEditingMass = false;
+        let massDragTarget = null;  // 'small' or 'large'
+        let massDragStartX = 0;
+        let massDragStartValue = 0;
+        const MASS_MIN = 0.2;
+        const MASS_MAX = 20.0;
+        const MASS_STEP = 0.01;
+        const MASS_DRAG_SENSITIVITY = 0.5;  // pixels per 0.01 mass unit
+        
+        // Initialize audio context on first user interaction
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+        
+        // Flag to disable sound during parameter adjustment
+        let soundEnabled = true;
+        
+        // Play collision sound using Web Audio API
+        function playCollisionSound() {
+            if (!soundEnabled) return; // Don't play sound when disabled
+            initAudio();
+            if (!audioContext) return;
+            
+            // Create oscillator for a short "boing" sound
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            // Frequency sweep from high to low for impact sound
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(200, audioContext.currentTime + 0.1);
+            
+            // Short duration envelope
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+        
+        // Select sound for navigation
+        const selectSound = new Audio('../media/Select_01.mp3');
+        selectSound.volume = 0.5;
+        
+        // Animation variables
+        let animationId = null;
+        let lastTime = 0;
+        let playbackSpeed = 1.0;
+        
+        // Camera system - follows the rightmost ball, keeping it at right edge of screen
+        let cameraX = 0;  // Left edge of viewport in world coordinates
+        let cameraScale = 1;
+        let targetCameraX = 0;
+        let targetCameraScale = 1;
+        
+        function updateCamera() {
+            const viewportWidth = window.innerWidth;
+            
+            // Get ball positions with their radii
+            const smallLeft = physics.smallBall.x - physics.smallRadius;
+            const smallRight = physics.smallBall.x + physics.smallRadius;
+            const largeLeft = physics.largeBall.x - physics.largeRadius;
+            const largeRight = physics.largeBall.x + physics.largeRadius;
+            
+            // Each ball needs larger margin to be fully visible (1.5x radius)
+            const smallBallMargin = physics.smallRadius * 1.5;
+            const largeBallMargin = physics.largeRadius * 1.5;
+            
+            // Calculate required visible bounds for both balls
+            const requiredLeft = Math.min(smallLeft - smallBallMargin, largeLeft - largeBallMargin);
+            const requiredRight = Math.max(smallRight + smallBallMargin, largeRight + largeBallMargin);
+            const requiredWidth = requiredRight - requiredLeft;
+            
+            // Current view at scale 1.0
+            const currentViewLeft = cameraX;
+            const currentViewRight = cameraX + viewportWidth;
+            
+            // Check if both balls are visible at current camera position with scale 1.0
+            const leftBallVisible = requiredLeft >= currentViewLeft;
+            const rightBallVisible = requiredRight <= currentViewRight;
+            const bothVisible = leftBallVisible && rightBallVisible;
+            
+            if (bothVisible) {
+                // Both visible at scale 1.0, keep current position (don't center)
+                targetCameraScale = 1.0;
+                // Don't change targetCameraX - stay where we are
+            } else if (requiredWidth <= viewportWidth) {
+                // Can't see both at current position, but can fit at scale 1.0
+                // Pan to show both
+                targetCameraScale = 1.0;
+                
+                if (requiredLeft < currentViewLeft) {
+                    // Left ball out, shift left
+                    targetCameraX = requiredLeft;
+                } else if (requiredRight > currentViewRight) {
+                    // Right ball out, shift right
+                    targetCameraX = requiredRight - viewportWidth;
+                }
+            } else {
+                // Need to zoom out - scale from center of viewport
+                targetCameraScale = viewportWidth / requiredWidth;
+                // Center the content: camera should be positioned so that the center of required range
+                // aligns with the center of viewport
+                const requiredCenter = (requiredLeft + requiredRight) / 2;
+                // At scale S, viewport shows: cameraX to cameraX + viewportWidth/S
+                // Center of viewport in world coords: cameraX + viewportWidth/(2*S)
+                // We want: cameraX + viewportWidth/(2*S) = requiredCenter
+                // So: cameraX = requiredCenter - viewportWidth/(2*S)
+                targetCameraX = requiredCenter - (viewportWidth / targetCameraScale) / 2;
+            }
+            
+            // Smooth interpolation
+            const smoothFactor = 0.1;
+            cameraX += (targetCameraX - cameraX) * smoothFactor;
+            cameraScale += (targetCameraScale - cameraScale) * smoothFactor;
+        }
+
+        // Convert world coordinates to screen coordinates
+        // Scales uniformly from center of viewport
+        function worldToScreen(worldX, worldY) {
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            const viewportCenterX = viewportWidth / 2;
+            const viewportCenterY = viewportHeight / 2;
+            
+            // Calculate world coordinate of viewport center
+            // cameraX is left edge, so center is cameraX + (viewportWidth / cameraScale) / 2
+            const worldCenterX = cameraX + (viewportWidth / cameraScale) / 2;
+            const worldCenterY = viewportHeight / 2; // Y doesn't change with zoom
+            
+            // Scale from center point
+            return {
+                x: viewportCenterX + (worldX - worldCenterX) * cameraScale,
+                y: viewportCenterY + (worldY - worldCenterY) * cameraScale
+            };
+        }
+        let currentFrameIndex = 0;
+        let isDraggingTimeline = false;
+        
+        // Initialize canvas
+        function initCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            
+            // Set canvas size to full viewport
+            canvas.width = viewportWidth * dpr;
+            canvas.height = viewportHeight * dpr;
+            canvas.style.width = viewportWidth + 'px';
+            canvas.style.height = viewportHeight + 'px';
+            
+            ctx.scale(dpr, dpr);
+            
+            // Initialize physics with viewport dimensions
+            physics.initialize(viewportWidth, viewportHeight);
+
+            // Initial camera position: show both balls centered in viewport
+            // Small ball at left (80px), Large ball at center (50% width)
+            const ballsCenterX = (physics.initialSmallX + physics.initialLargeX) / 2;
+            cameraX = ballsCenterX - viewportWidth / 2;
+            targetCameraX = cameraX;
+        }
+        
+        // Draw functions
+        function drawArrow(screenX, screenY, velocity, isSmall) {
+            if (Math.abs(velocity) < 1) return;
+            
+            const arrowLength = Math.min(Math.abs(velocity) * 0.3, 100);
+            const direction = velocity > 0 ? 1 : -1;
+            // Start from ball center
+            const startX = screenX;
+            
+            // Arrow head size (scale with camera)
+            const headSize = 10;
+            
+            // Calculate where the line should end (before the arrow head)
+            const lineEndX = startX + direction * (arrowLength - headSize);
+            const arrowTipX = startX + direction * arrowLength;
+            
+            ctx.save();
+            // Use black color with white stroke/outline for visibility
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            
+            // Draw arrow line with white outline effect
+            ctx.beginPath();
+            ctx.moveTo(startX, screenY);
+            ctx.lineTo(lineEndX, screenY);
+            
+            // Draw white outline by stroking with wider white line first
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.restore();
+            
+            // Then draw black line on top
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Arrow head with white outline (fixed size)
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(arrowTipX, screenY);
+            ctx.lineTo(lineEndX, screenY - headSize/2);
+            ctx.lineTo(lineEndX, screenY + headSize/2);
+            ctx.closePath();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.restore();
+
+            // Then draw black arrow head on top
+            ctx.beginPath();
+            ctx.moveTo(arrowTipX, screenY);
+            ctx.lineTo(lineEndX, screenY - headSize/2);
+            ctx.lineTo(lineEndX, screenY + headSize/2);
+            ctx.closePath();
+            ctx.fillStyle = '#000000';
+            ctx.fill();
+
+            // Velocity text - black with white outline (fixed font size and position)
+            ctx.font = `bold 14px Rajdhani`;
+            ctx.textAlign = 'center';
+
+            let textX = (startX + arrowTipX) / 2;
+            let textY = screenY - 25;
+            const text = Math.abs(velocity).toFixed(0) + ' px/s';
+            
+            // Ensure text stays within viewport
+            const canvasWidth = canvas.width / (window.devicePixelRatio || 1);
+            const canvasHeight = canvas.height / (window.devicePixelRatio || 1);
+            
+            // If text would go off-screen, adjust position
+            if (textY < 20) textY = screenY + 35; // Move below if too high
+            if (textY > canvasHeight - 10) textY = screenY - 25; // Move above if too low
+            if (textX < 40) textX = 40; // Keep away from left edge
+            if (textX > canvasWidth - 40) textX = canvasWidth - 40; // Keep away from right edge
+
+            // Draw white outline (stroke) first
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(text, textX, textY);
+            ctx.restore();
+            
+            // Draw black text on top
+            ctx.fillStyle = '#000000';
+            ctx.fillText(text, textX, textY);
+            
+            ctx.restore();
+        }
+        
+        function drawBall(screenX, screenY, radius, color, isSmall) {
+            ctx.save();
+
+            ctx.translate(screenX, screenY);
+            
+            // Ball gradient
+            const gradient = ctx.createRadialGradient(
+                -radius * 0.3, -radius * 0.3, 0,
+                0, 0, radius
+            );
+            
+            if (isSmall) {
+                gradient.addColorStop(0, '#ff9f7a');
+                gradient.addColorStop(0.5, '#ff6b35');
+                gradient.addColorStop(1, '#c4461b');
+            } else {
+                gradient.addColorStop(0, '#6ee5dd');
+                gradient.addColorStop(0.5, '#4ecdc4');
+                gradient.addColorStop(1, '#2a7a74');
+            }
+            
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // Highlight
+            ctx.beginPath();
+            ctx.arc(-radius * 0.3, -radius * 0.3, radius * 0.25, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.fill();
+            
+            // Glow effect
+            ctx.shadowColor = isSmall ? 'rgba(255, 107, 53, 0.5)' : 'rgba(78, 205, 196, 0.5)';
+            ctx.shadowBlur = 20;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+        
+        function draw() {
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+
+            ctx.clearRect(0, 0, width, height);
+
+            // Track is at center Y
+            const trackY = height / 2;
+
+            // Draw stars first (background layer)
+            drawStars();
+
+            // Draw infinite track line - always visible across entire screen
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 10]);
+            ctx.beginPath();
+            // Draw from far left to far right of screen
+            ctx.moveTo(0, trackY);
+            ctx.lineTo(width, trackY);
+            ctx.stroke();
+            ctx.restore();
+
+            // In manual mode and not running AND not yet launched, draw draggable range indicator
+            if (!isAutoMode && !physics.isRunning && !physics.isPaused && !hasLaunched) {
+                const startPos = worldToScreen(physics.initialSmallX, trackY);
+                const maxDragX = physics.largeBall.x - physics.smallRadius - physics.largeRadius;
+                const endPos = worldToScreen(maxDragX, trackY);
+
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+                ctx.fillRect(startPos.x, trackY - physics.smallRadius * cameraScale,
+                            endPos.x - startPos.x, physics.smallRadius * cameraScale * 2);
+
+                // Draw range boundaries
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(startPos.x, trackY - physics.smallRadius * cameraScale - 10);
+                ctx.lineTo(startPos.x, trackY + physics.smallRadius * cameraScale + 10);
+                ctx.moveTo(endPos.x, trackY - physics.smallRadius * cameraScale - 10);
+                ctx.lineTo(endPos.x, trackY + physics.smallRadius * cameraScale + 10);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Calculate positions
+            const largePos = worldToScreen(physics.largeBall.x, trackY);
+            const smallPos = worldToScreen(physics.smallBall.x, trackY);
+
+            // Draw distance indicator between balls (fixed size, not scaled)
+            const distance = Math.max(0, physics.largeBall.x - physics.largeRadius - physics.smallBall.x - physics.smallRadius);
+            if (distance > 0) {
+                const distanceStartX = smallPos.x + physics.smallRadius * cameraScale;
+                const distanceEndX = largePos.x - physics.largeRadius * cameraScale;
+                const midX = (distanceStartX + distanceEndX) / 2;
+
+                ctx.save();
+                // Draw dashed line (fixed line width)
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(distanceStartX, trackY - 30);
+                ctx.lineTo(distanceEndX, trackY - 30);
+                ctx.stroke();
+
+                // Draw double arrow (fixed size)
+                ctx.setLineDash([]);
+                ctx.lineWidth = 1.5;
+                const arrowSize = 6;
+                // Left arrow
+                ctx.beginPath();
+                ctx.moveTo(distanceStartX + arrowSize, trackY - 30 - arrowSize/2);
+                ctx.lineTo(distanceStartX, trackY - 30);
+                ctx.lineTo(distanceStartX + arrowSize, trackY - 30 + arrowSize/2);
+                ctx.stroke();
+                // Right arrow
+                ctx.beginPath();
+                ctx.moveTo(distanceEndX - arrowSize, trackY - 30 - arrowSize/2);
+                ctx.lineTo(distanceEndX, trackY - 30);
+                ctx.lineTo(distanceEndX - arrowSize, trackY - 30 + arrowSize/2);
+                ctx.stroke();
+
+                // Draw distance text (fixed font size)
+                ctx.font = `bold 12px Rajdhani`;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.textAlign = 'center';
+                ctx.fillText(distance.toFixed(0) + ' px', midX, trackY - 40);
+                ctx.restore();
+            }
+
+            // Draw large ball first (so small ball appears on top)
+            drawBall(
+                largePos.x,
+                largePos.y,
+                physics.largeRadius * cameraScale,
+                '#4ecdc4',
+                false
+            );
+
+            // Draw small ball on top of large ball
+            drawBall(
+                smallPos.x,
+                smallPos.y,
+                physics.smallRadius * cameraScale,
+                '#ff6b35',
+                true
+            );
+
+            // Draw velocity arrows for large ball (fixed size, not scaled)
+            drawArrow(
+                largePos.x,
+                largePos.y,
+                physics.largeBall.v,
+                false
+            );
+
+            // Draw velocity arrows for small ball (fixed size, not scaled)
+            drawArrow(
+                smallPos.x,
+                smallPos.y,
+                physics.smallBall.v,
+                true
+            );
+
+            // Draw drag velocity arrow in manual mode during dragging (fixed size)
+            if (isDraggingBall && dragVelocity !== 0) {
+                drawArrow(
+                    smallPos.x,
+                    smallPos.y,
+                    dragVelocity,
+                    true
+                );
+            }
+
+            // Update mass control positions and states (DOM elements, not canvas)
+            updateMassControlPositions();
+            updateMassControlStates();
+        }
+        
+        // Animation loop
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const deltaTime = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            // Update return animation (for invalid throws in manual mode)
+            updateReturnAnimation();
+
+            if (!isDraggingTimeline && physics.isRunning && !physics.isPaused) {
+                physics.update(deltaTime * playbackSpeed);
+                currentFrameIndex = physics.frameHistory.length - 1;
+
+                // Update timeline max time and display
+                updateTimelineMaxTime();
+                updateTimeDisplay();
+            }
+
+            updateCamera();
+            draw();
+            updateStats();
+            drawTimeline();
+            
+            // Check if balls are too close (< 50px) and lock screen if needed
+            checkBallsDistance();
+
+            animationId = requestAnimationFrame(animate);
+        }
+        
+        // Update statistics display
+        function updateStats() {
+            const smallKE = physics.getSmallKineticEnergy();
+            const largeKE = physics.getLargeKineticEnergy();
+            const systemKE = physics.getSystemKineticEnergy();
+            const smallP = physics.getSmallMomentum();
+            const largeP = physics.getLargeMomentum();
+            const systemP = physics.getSystemMomentum();
+            
+            // Update max energy recorded (for bar scaling)
+            // This ensures bars show relative change when energy decreases (e.g., when e < 1)
+            maxEnergyRecorded = Math.max(maxEnergyRecorded, systemKE, 10);
+
+            // For momentum, we need max absolute value for scaling
+            const maxP = Math.max(Math.abs(smallP), Math.abs(largeP), Math.abs(systemP), 5);
+
+            // Update values
+            document.getElementById('smallEnergyVal').textContent = smallKE.toFixed(2) + ' J';
+            document.getElementById('largeEnergyVal').textContent = largeKE.toFixed(2) + ' J';
+            document.getElementById('systemEnergyVal').textContent = systemKE.toFixed(2) + ' J';
+            document.getElementById('smallMomentumVal').textContent = smallP.toFixed(2) + ' kg·m/s';
+            document.getElementById('largeMomentumVal').textContent = largeP.toFixed(2) + ' kg·m/s';
+            document.getElementById('systemMomentumVal').textContent = systemP.toFixed(2) + ' kg·m/s';
+
+            // Update energy bars (normal left-to-right) - use recorded max for scaling
+            document.getElementById('smallEnergyBar').style.width = (smallKE / maxEnergyRecorded * 100) + '%';
+            document.getElementById('largeEnergyBar').style.width = (largeKE / maxEnergyRecorded * 100) + '%';
+            document.getElementById('systemEnergyBar').style.width = (systemKE / maxEnergyRecorded * 100) + '%';
+
+            // Update momentum bars (center-based, can go left or right)
+            updateMomentumBar('smallMomentumBar', smallP, maxP);
+            updateMomentumBar('largeMomentumBar', largeP, maxP);
+            updateMomentumBar('systemMomentumBar', systemP, maxP);
+        }
+        
+        // Check if balls are too close and lock/unlock screen
+        function checkBallsDistance() {
+            const distance = Math.abs(physics.largeBall.x - physics.smallBall.x);
+            const screenLockOverlay = document.getElementById('screenLockOverlay');
+            
+            if (distance < 50) {
+                // Balls too close - show lock screen
+                screenLockOverlay.style.display = 'flex';
+            } else {
+                // Balls far enough - hide lock screen
+                screenLockOverlay.style.display = 'none';
+            }
+        }
+
+        function updateMomentumBar(barId, value, maxValue) {
+            const bar = document.getElementById(barId);
+            const percentage = (Math.abs(value) / maxValue * 50); // Max 50% each direction
+            
+            if (value >= 0) {
+                // Positive: extend to the right from center
+                bar.style.left = '50%';
+                bar.style.right = 'auto';
+                bar.style.width = percentage + '%';
+                bar.classList.remove('negative');
+            } else {
+                // Negative: extend to the left from center
+                bar.style.left = 'auto';
+                bar.style.right = '50%';
+                bar.style.width = percentage + '%';
+                bar.classList.add('negative');
+            }
+        }
+        
+        // Update mass display positions on screen
+        function updateMassControlPositions() {
+            const smallPos = worldToScreen(physics.smallBall.x, physics.trackY || window.innerHeight / 2);
+            const largePos = worldToScreen(physics.largeBall.x, physics.trackY || window.innerHeight / 2);
+            
+            const smallControl = document.getElementById('smallMassControl');
+            const largeControl = document.getElementById('largeMassControl');
+            
+            // Position below balls
+            let labelY1 = smallPos.y + physics.smallRadius * cameraScale + 35;
+            let labelY2 = largePos.y + physics.largeRadius * cameraScale + 35;
+            
+            // If would go off-screen, move above
+            if (labelY1 > window.innerHeight - 40) labelY1 = smallPos.y - physics.smallRadius * cameraScale - 25;
+            if (labelY2 > window.innerHeight - 40) labelY2 = largePos.y - physics.largeRadius * cameraScale - 25;
+            
+            smallControl.style.left = smallPos.x + 'px';
+            smallControl.style.top = labelY1 + 'px';
+            smallControl.style.transform = 'translateX(-50%)';
+            
+            largeControl.style.left = largePos.x + 'px';
+            largeControl.style.top = labelY2 + 'px';
+            largeControl.style.transform = 'translateX(-50%)';
+        }
+        
+        // Update mass display values
+        function updateMassDisplays() {
+            document.getElementById('smallMassDisplay').textContent = physics.smallMass.toFixed(2);
+            document.getElementById('largeMassDisplay').textContent = physics.largeMass.toFixed(2);
+        }
+        
+        // Check if mass editing is allowed
+        function isMassEditingAllowed() {
+            // Mass can be edited when simulation is not running (same as e)
+            return !physics.isRunning && !physics.isPaused;
+        }
+        
+        // Update mass control states (enabled/disabled)
+        function updateMassControlStates() {
+            const smallControl = document.getElementById('smallMassControl');
+            const largeControl = document.getElementById('largeMassControl');
+            
+            const allowed = isMassEditingAllowed();
+            
+            if (allowed) {
+                smallControl.classList.remove('disabled');
+                largeControl.classList.remove('disabled');
+            } else {
+                smallControl.classList.add('disabled');
+                largeControl.classList.add('disabled');
+            }
+        }
+        
+        // Handle mass drag start
+        function handleMassDragStart(e, target) {
+            if (!isMassEditingAllowed()) return;
+            
+            e.preventDefault();
+            isEditingMass = true;
+            massDragTarget = target;
+            massDragStartX = e.clientX;
+            massDragStartValue = target === 'small' ? physics.smallMass : physics.largeMass;
+        }
+        
+        // Handle mass drag move
+        function handleMassDragMove(e) {
+            if (!isEditingMass || !massDragTarget) return;
+            
+            const deltaX = e.clientX - massDragStartX;
+            const deltaMass = (deltaX / MASS_DRAG_SENSITIVITY) * MASS_STEP;
+            let newMass = massDragStartValue + deltaMass;
+            
+            // Clamp to valid range
+            newMass = Math.max(MASS_MIN, Math.min(MASS_MAX, newMass));
+            
+            // Update mass
+            if (massDragTarget === 'small') {
+                physics.setSmallMass(newMass);
+            } else {
+                physics.setLargeMass(newMass);
+            }
+            
+            // Update displays
+            updateMassDisplays();
+            
+            // Check if draggable range is valid
+            checkDraggableRange();
+        }
+        
+        // Handle mass drag end
+        function handleMassDragEnd() {
+            isEditingMass = false;
+            massDragTarget = null;
+        }
+        
+        // Handle mass double-click (direct input)
+        function handleMassDoubleClick(e, target) {
+            if (!isMassEditingAllowed()) return;
+            
+            e.stopPropagation();
+            
+            const display = target === 'small' 
+                ? document.getElementById('smallMassDisplay')
+                : document.getElementById('largeMassDisplay');
+            
+            const currentValue = target === 'small' ? physics.smallMass : physics.largeMass;
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.step = '0.01';
+            input.min = '0.2';
+            input.max = '20.0';
+            input.value = currentValue.toFixed(2);
+            input.className = 'mass-input';
+            input.style.width = '50px';
+            
+            display.innerHTML = '';
+            display.appendChild(input);
+            input.focus();
+            input.select();
+            
+            function finishInput() {
+                let newMass = parseFloat(input.value);
+                if (!isNaN(newMass)) {
+                    newMass = Math.max(MASS_MIN, Math.min(MASS_MAX, newMass));
+                    if (target === 'small') {
+                        physics.setSmallMass(newMass);
+                    } else {
+                        physics.setLargeMass(newMass);
+                    }
+                    checkDraggableRange();
+                }
+                display.textContent = (target === 'small' ? physics.smallMass : physics.largeMass).toFixed(2);
+            }
+            
+            input.addEventListener('blur', finishInput);
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    finishInput();
+                } else if (e.key === 'Escape') {
+                    display.textContent = currentValue.toFixed(2);
+                }
+            });
+        }
+        
+        // Check draggable range and show lock screen if needed
+        function checkDraggableRange() {
+            // Calculate available space between balls
+            const minDistance = physics.smallRadius + physics.largeRadius + 5; // 5px minimum gap
+            const availableSpace = physics.initialLargeX - physics.initialSmallX;
+            
+            if (availableSpace <= minDistance) {
+                // No space available - show lock screen
+                document.getElementById('screenLockOverlay').style.display = 'flex';
+                // Disable all controls
+                document.getElementById('launchBtn').disabled = true;
+                document.getElementById('launchSpeedSlider').disabled = true;
+                document.getElementById('restitutionSlider').disabled = true;
+                document.getElementById('modeBtn').disabled = true;
+            } else {
+                // Space available - hide lock screen
+                document.getElementById('screenLockOverlay').style.display = 'none';
+                // Re-enable controls if not running
+                if (!physics.isRunning && !physics.isPaused) {
+                    document.getElementById('launchBtn').disabled = false;
+                    document.getElementById('launchSpeedSlider').disabled = false;
+                    document.getElementById('restitutionSlider').disabled = false;
+                    document.getElementById('modeBtn').disabled = false;
+                }
+            }
+        }
+        
+        function updateTimeDisplay() {
+            const time = physics.currentTime.toFixed(2);
+            document.getElementById('timeDisplay').textContent = time + 's';
+        }
+        
+        // Control handlers
+        // Mode toggle function
+        function toggleMode() {
+            // Can only switch to auto mode when in initial state (not running)
+            if (!isAutoMode && (physics.isRunning || physics.isPaused)) {
+                return;  // Cannot switch to auto mode unless reset
+            }
+            
+            isAutoMode = !isAutoMode;
+            const modeBtn = document.getElementById('modeBtn');
+            const modeText = document.getElementById('modeText');
+            const launchBtn = document.getElementById('launchBtn');
+            const launchSpeedControl = document.getElementById('launchSpeedControl');
+            
+            if (isAutoMode) {
+                // Switch to Auto Mode
+                modeText.textContent = 'Manual';
+                modeBtn.classList.remove('manual-mode');
+                launchBtn.style.display = 'flex';
+                launchSpeedControl.classList.remove('disabled');
+                document.getElementById('launchSpeedSlider').disabled = false;
+            } else {
+                // Switch to Manual Mode
+                modeText.textContent = 'Auto';
+                modeBtn.classList.add('manual-mode');
+                launchBtn.style.display = 'none';  // Hide launch button in manual mode
+                launchSpeedControl.classList.add('disabled');  // Disable launch speed in manual
+                document.getElementById('launchSpeedSlider').disabled = true;
+            }
+        }
+        
+        // Manual throw - launch with calculated velocity
+        function manualLaunch(velocity) {
+            const timelineContainer = document.getElementById('timelineContainer');
+            const resetBtn = document.getElementById('resetBtn');
+            const launchSpeedControl = document.getElementById('launchSpeedControl');
+            const restitutionControl = document.getElementById('restitutionControl');
+            const modeBtn = document.getElementById('modeBtn');
+            const launchBtn = document.getElementById('launchBtn');
+
+            // Mark as launched (prevent re-dragging)
+            hasLaunched = true;
+
+            // Launch with manual velocity
+            physics.smallBall.v = velocity;
+            physics.isRunning = true;
+            physics.isPaused = false;
+
+            // Record initial frame
+            physics.recordFrame();
+
+            // Update UI - show timeline
+            timelineContainer.style.display = 'flex';
+            resetBtn.disabled = false;
+
+            // In manual mode, show launch button as pause button
+            if (!isAutoMode) {
+                launchBtn.style.display = 'flex';
+                launchBtn.innerHTML = `
+                    <svg viewBox="0 0 24 24">
+                        <rect x="6" y="4" width="4" height="16" rx="1"/>
+                        <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                `;
+                launchBtn.title = "Pause";
+            }
+
+            // Lock all controls except reset
+            launchSpeedControl.classList.add('disabled');
+            restitutionControl.classList.add('disabled');
+            document.getElementById('launchSpeedSlider').disabled = true;
+            document.getElementById('restitutionSlider').disabled = true;
+            modeBtn.disabled = true;  // Lock mode switch
+            
+            // Display the actual launch velocity in manual mode
+            if (!isAutoMode) {
+                document.getElementById('launchSpeedDisplay').textContent = Math.abs(velocity).toFixed(2) + ' px/s';
+            }
+        }
+        
+        function handleLaunchClick() {
+            // Initialize audio on first user interaction
+            initAudio();
+            
+            const btn = document.getElementById('launchBtn');
+            const timelineContainer = document.getElementById('timelineContainer');
+            const resetBtn = document.getElementById('resetBtn');
+            const launchSpeedControl = document.getElementById('launchSpeedControl');
+            const restitutionControl = document.getElementById('restitutionControl');
+            
+            const modeBtn = document.getElementById('modeBtn');
+            
+            if (!physics.isRunning && !physics.isPaused) {
+                // Launch
+                physics.launch();
+                
+                // Update UI
+                btn.innerHTML = `
+                    <svg viewBox="0 0 24 24">
+                        <rect x="6" y="4" width="4" height="16" rx="1"/>
+                        <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                `;
+                btn.title = "Pause";
+                timelineContainer.style.display = 'flex';
+                resetBtn.disabled = false;
+                // Disable controls during playback - only allow adjustment when paused
+                launchSpeedControl.classList.add('disabled');
+                restitutionControl.classList.add('disabled');
+                modeBtn.disabled = true;  // Lock mode switch in both modes
+                
+                // Setup timeline
+                const slider = document.getElementById('timelineSlider');
+                slider.max = 10000;  // Will be updated dynamically
+            } else if (physics.isRunning && !physics.isPaused) {
+                // Pause
+                physics.isPaused = true;
+                btn.innerHTML = `
+                    <svg viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                `;
+                btn.title = "Play";
+                // In auto mode: enable controls when paused
+                // In manual mode: keep controls disabled even when paused
+                if (isAutoMode) {
+                    launchSpeedControl.classList.remove('disabled');
+                    restitutionControl.classList.remove('disabled');
+                }
+            } else if (physics.isPaused) {
+                // Resume
+                physics.isPaused = false;
+                btn.innerHTML = `
+                    <svg viewBox="0 0 24 24">
+                        <rect x="6" y="4" width="4" height="16" rx="1"/>
+                        <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                `;
+                btn.title = "Pause";
+                // Disable controls during playback
+                launchSpeedControl.classList.add('disabled');
+                restitutionControl.classList.add('disabled');
+            }
+        }
+        
+        function resetSimulation() {
+            physics.reset();
+            currentFrameIndex = 0;
+            timelineMaxTime = 1;  // Reset timeline scale
+            maxEnergyRecorded = 10;  // Reset max energy tracking
+            hasLaunched = false;  // Reset launch flag
+
+            // Reset camera to initial position
+            const viewportWidth = window.innerWidth;
+            const ballsCenterX = (physics.initialSmallX + physics.initialLargeX) / 2;
+            cameraX = ballsCenterX - viewportWidth / 2;
+            targetCameraX = cameraX;
+            cameraScale = 1;
+            targetCameraScale = 1;
+
+            // Reset UI
+            const btn = document.getElementById('launchBtn');
+            const timelineContainer = document.getElementById('timelineContainer');
+            const resetBtn = document.getElementById('resetBtn');
+            const launchSpeedControl = document.getElementById('launchSpeedControl');
+            const restitutionControl = document.getElementById('restitutionControl');
+            const modeBtn = document.getElementById('modeBtn');
+
+            btn.innerHTML = `
+                <svg viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+            `;
+            btn.title = "Launch";
+            timelineContainer.style.display = 'none';
+            resetBtn.disabled = true;
+            
+            // Re-enable all controls when reset
+            launchSpeedControl.classList.remove('disabled');
+            restitutionControl.classList.remove('disabled');
+            document.getElementById('launchSpeedSlider').disabled = false;
+            document.getElementById('restitutionSlider').disabled = false;
+            modeBtn.disabled = false;  // Re-enable mode switch
+            
+            // If in manual mode, restore manual mode UI
+            if (!isAutoMode) {
+                btn.style.display = 'none';
+            }
+            
+            // Update mass displays
+            updateMassDisplays();
+            
+            // Check draggable range
+            checkDraggableRange();
+            
+            document.getElementById('timeDisplay').textContent = '0.00s';
+        }
+        
+        function exitToHome() {
+            // Play select sound
+            selectSound.currentTime = 0;
+            selectSound.play().catch(e => {});
+            
+            document.body.style.transition = 'opacity 0.5s';
+            document.body.style.opacity = '0';
+            setTimeout(() => {
+                window.location.href = '../index.html';
+            }, 500);
+        }
+        
+        // Slider event listeners
+        document.getElementById('speedSlider').addEventListener('input', function() {
+            playbackSpeed = parseFloat(this.value);
+            document.getElementById('speedDisplay').textContent = playbackSpeed.toFixed(1) + 'x';
+        });
+        
+        // Recalculate physics simulation with current parameters
+        function recalculatePhysics() {
+            // Disable sound during parameter adjustment
+            soundEnabled = false;
+            
+            // Save current time
+            const currentTime = physics.currentTime;
+            
+            // Reset physics
+            physics.reset();
+            
+            // If we were already running, relaunch and simulate to the same time
+            if (currentTime > 0) {
+                physics.launch();
+                
+                // Simulate forward to the saved time
+                const dt = 0.016; // ~60fps
+                let simulatedTime = 0;
+                
+                while (simulatedTime < currentTime && physics.isRunning) {
+                    physics.update(dt);
+                    simulatedTime += dt;
+                }
+                
+                // Set to the frame closest to current time
+                if (physics.frameHistory.length > 0) {
+                    currentFrameIndex = physics.frameHistory.length - 1;
+                    physics.setFrame(currentFrameIndex);
+                }
+                
+                physics.isPaused = true;
+            }
+            
+            // Re-enable sound after parameter adjustment
+            soundEnabled = true;
+        }
+        
+        document.getElementById('launchSpeedSlider').addEventListener('input', function() {
+            physics.launchSpeedMultiplier = parseFloat(this.value);
+            const actualSpeed = parseFloat(this.value) * physics.baseLaunchSpeed;
+            document.getElementById('launchSpeedDisplay').textContent = actualSpeed.toFixed(2) + ' px/s';
+            
+            // Recalculate if simulation has started
+            if (physics.frameHistory.length > 0) {
+                recalculatePhysics();
+            }
+        });
+        
+        document.getElementById('restitutionSlider').addEventListener('input', function() {
+            physics.restitution = parseFloat(this.value);
+            document.getElementById('restitutionDisplay').textContent = parseFloat(this.value).toFixed(2);
+            
+            // Recalculate if simulation has started
+            if (physics.frameHistory.length > 0) {
+                recalculatePhysics();
+            }
+        });
+        
+        // Manual Mode - Mouse drag to throw ball
+        canvas.addEventListener('mousedown', function(e) {
+            // Only in manual mode and when not running, not paused, not returning, and not already launched
+            if (isAutoMode || physics.isRunning || physics.isPaused || isReturning || hasLaunched) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            // Check if clicking on small ball
+            const smallScreenPos = worldToScreen(physics.smallBall.x, window.innerHeight / 2);
+            const dx = mouseX - smallScreenPos.x;
+            const dy = mouseY - smallScreenPos.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance <= physics.smallRadius * cameraScale * 1.5) { // Slightly larger hit area
+                isDraggingBall = true;
+                dragStartX = mouseX;
+                dragStartTime = Date.now();
+                ballStartX = physics.smallBall.x;
+                dragCurrentX = mouseX;
+                lastDragX = mouseX;
+                lastDragTime = Date.now();
+                dragVelocity = 0;
+                e.preventDefault();
+            }
+        });
+
+        canvas.addEventListener('mousemove', function(e) {
+            if (!isDraggingBall) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            dragCurrentX = mouseX;
+
+            // Update ball position during drag
+            const deltaX = (mouseX - dragStartX) / cameraScale;
+            let newX = ballStartX + deltaX;
+
+            // Limit drag range: from initial position to just before large ball
+            const maxDragX = physics.largeBall.x - physics.smallRadius - physics.largeRadius - 5; // 5px gap
+            newX = Math.max(physics.initialSmallX, Math.min(newX, maxDragX));
+            physics.smallBall.x = newX;
+
+            // Calculate instantaneous velocity (over last few frames)
+            const currentTime = Date.now();
+            const timeDelta = (currentTime - lastDragTime) / 1000; // seconds
+            if (timeDelta > 0) {
+                const posDelta = (mouseX - lastDragX) / cameraScale; // world coordinates
+                dragVelocity = posDelta / timeDelta; // px/s
+
+                // Update last position/time every 50ms for smoother velocity
+                if (currentTime - lastDragTime > 50) {
+                    lastDragX = mouseX;
+                    lastDragTime = currentTime;
+                }
+            }
+        });
+
+        canvas.addEventListener('mouseup', function(e) {
+            if (!isDraggingBall) return;
+
+            isDraggingBall = false;
+
+            // Check if valid throw: velocity at release must be to the right and > 0
+            // velocity is already in world coordinates
+            const releaseVelocity = dragVelocity;
+
+            if (releaseVelocity > 50) {
+                // Valid throw to the right
+                manualLaunch(releaseVelocity);
+            } else {
+                // Invalid throw: velocity <= 0 or too slow, return to initial position
+                startReturnAnimation();
+            }
+
+            dragVelocity = 0;
+        });
+
+        canvas.addEventListener('mouseleave', function(e) {
+            if (isDraggingBall) {
+                isDraggingBall = false;
+                startReturnAnimation();
+                dragVelocity = 0;
+            }
+        });
+
+        // Return animation for invalid throw
+        function startReturnAnimation() {
+            isReturning = true;
+            returnStartTime = Date.now();
+            returnStartX = physics.smallBall.x;
+        }
+
+        function updateReturnAnimation() {
+            if (!isReturning) return;
+
+            const elapsed = Date.now() - returnStartTime;
+            const duration = 300; // 300ms animation
+            const progress = Math.min(elapsed / duration, 1);
+
+            // Easing function (ease-out)
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+
+            // Interpolate position
+            physics.smallBall.x = returnStartX + (physics.initialSmallX - returnStartX) * easeOut;
+
+            if (progress >= 1) {
+                isReturning = false;
+                physics.smallBall.x = physics.initialSmallX;
+            }
+        }
+        
+        // Custom Timeline with dynamic scaling
+        const timelineCanvas = document.getElementById('timelineCanvas');
+        const timelineCtx = timelineCanvas.getContext('2d');
+        const timelineTrackContainer = document.getElementById('timelineTrackContainer');
+        const timelineThumb = document.getElementById('timelineThumb');
+        
+        // Timeline state
+        let timelineMaxTime = 1;  // Maximum time displayed (will expand when dragging)
+        let timelineDragStartX = 0;
+        
+        function initTimelineCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = timelineTrackContainer.getBoundingClientRect();
+            timelineCanvas.width = rect.width * dpr;
+            timelineCanvas.height = 20 * dpr;
+            timelineCtx.scale(dpr, dpr);
+        }
+        
+        function drawTimeline() {
+            if (!timelineCanvas || !timelineThumb) return;
+            
+            const rect = timelineTrackContainer.getBoundingClientRect();
+            const width = rect.width;
+            const height = rect.height;
+            
+            // Resize canvas if needed
+            if (timelineCanvas.width !== width * (window.devicePixelRatio || 1)) {
+                timelineCanvas.width = width * (window.devicePixelRatio || 1);
+                timelineCanvas.height = height * (window.devicePixelRatio || 1);
+                timelineCtx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+            }
+            
+            timelineCtx.clearRect(0, 0, width, height);
+            
+            // Calculate current time position
+            const currentTime = physics.currentTime;
+            
+            // Draw collision marker line (if collision has occurred)
+            if (physics.collisionTime !== null && physics.collisionTime <= timelineMaxTime) {
+                const collisionX = (physics.collisionTime / timelineMaxTime) * width;
+                timelineCtx.strokeStyle = 'rgba(255, 0, 0, 0.8)';
+                timelineCtx.lineWidth = 2;
+                timelineCtx.beginPath();
+                timelineCtx.moveTo(collisionX, 0);
+                timelineCtx.lineTo(collisionX, height);
+                timelineCtx.stroke();
+            }
+            
+            // Draw current time position (filled portion) - golden progress bar
+            const currentX = Math.min((currentTime / timelineMaxTime) * width, width);
+            timelineCtx.fillStyle = 'rgba(255, 215, 0, 0.6)';
+            timelineCtx.fillRect(0, height/2 - 4, currentX, 8);
+            
+            // Update thumb position using percentage for accuracy
+            timelineThumb.style.left = currentX + 'px';
+        }
+        
+        function getTimeFromX(x) {
+            const rect = timelineTrackContainer.getBoundingClientRect();
+            const ratio = x / rect.width;
+            return ratio * timelineMaxTime;
+        }
+        
+        function updateTimelineMaxTime() {
+            // Timeline scaling only depends on playback, not mouse interaction
+            if (physics.collisionTime !== null) {
+                // Default: show from 0 to collision time
+                // When playing, if current time exceeds collision time, expand timeline
+                if (physics.currentTime > physics.collisionTime) {
+                    timelineMaxTime = Math.max(physics.currentTime * 1.1, physics.collisionTime);
+                } else {
+                    timelineMaxTime = physics.collisionTime;
+                }
+            } else {
+                // No collision yet, estimate based on distance and speed
+                if (physics.smallBall.v > 0) {
+                    const distance = physics.initialLargeX - physics.initialSmallX - physics.smallRadius - physics.largeRadius;
+                    const estimatedCollisionTime = distance / physics.smallBall.v;
+                    timelineMaxTime = estimatedCollisionTime * 1.2;
+                } else {
+                    timelineMaxTime = 5;  // Default 5 seconds
+                }
+            }
+            
+            // Ensure minimum time range
+            timelineMaxTime = Math.max(timelineMaxTime, 0.5);
+        }
+        
+        // Timeline mouse/touch events - dragging only, no dynamic scaling
+        timelineTrackContainer.addEventListener('mousedown', function(e) {
+            isDraggingTimeline = true;
+            timelineThumb.classList.add('dragging');
+            
+            const rect = timelineTrackContainer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const newTime = getTimeFromX(x);
+            
+            // Find closest frame
+            const frameIndex = findClosestFrame(newTime);
+            if (frameIndex >= 0 && frameIndex < physics.frameHistory.length) {
+                currentFrameIndex = frameIndex;
+                physics.setFrame(currentFrameIndex);
+                updateTimeDisplay();
+                drawTimeline();
+            }
+        });
+        
+        document.addEventListener('mousemove', function(e) {
+            if (!isDraggingTimeline) return;
+            
+            const rect = timelineTrackContainer.getBoundingClientRect();
+            const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+            const newTime = getTimeFromX(x);
+            
+            // Find closest frame
+            const frameIndex = findClosestFrame(newTime);
+            if (frameIndex >= 0 && frameIndex < physics.frameHistory.length) {
+                currentFrameIndex = frameIndex;
+                physics.setFrame(currentFrameIndex);
+                updateTimeDisplay();
+                drawTimeline();
+            }
+        });
+        
+        document.addEventListener('mouseup', function() {
+            if (isDraggingTimeline) {
+                isDraggingTimeline = false;
+                timelineThumb.classList.remove('dragging');
+            }
+        });
+        
+        function findClosestFrame(targetTime) {
+            if (physics.frameHistory.length === 0) return 0;
+            
+            let closestIndex = 0;
+            let minDiff = Math.abs(physics.frameHistory[0].time - targetTime);
+            
+            for (let i = 1; i < physics.frameHistory.length; i++) {
+                const diff = Math.abs(physics.frameHistory[i].time - targetTime);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    closestIndex = i;
+                }
+            }
+            
+            return closestIndex;
+        }
+        
+        // Mass editing event listeners
+        const smallMassControl = document.getElementById('smallMassControl');
+        const largeMassControl = document.getElementById('largeMassControl');
+        
+        // Mouse down for drag
+        smallMassControl.addEventListener('mousedown', function(e) {
+            handleMassDragStart(e, 'small');
+        });
+        
+        largeMassControl.addEventListener('mousedown', function(e) {
+            handleMassDragStart(e, 'large');
+        });
+        
+        // Double click for direct input
+        smallMassControl.addEventListener('dblclick', function(e) {
+            handleMassDoubleClick(e, 'small');
+        });
+        
+        largeMassControl.addEventListener('dblclick', function(e) {
+            handleMassDoubleClick(e, 'large');
+        });
+        
+        // Global mouse events for drag
+        document.addEventListener('mousemove', handleMassDragMove);
+        document.addEventListener('mouseup', handleMassDragEnd);
+        
+        // Infinite stars system - stars are procedurally generated based on camera position
+        const starSeed = Math.random() * 10000; // Random seed for consistent star positions
+        const starDensity = 0.0005; // Stars per pixel squared
+        
+        // Function to draw infinite stars on canvas
+        function drawStars() {
+            const viewportWidth = canvas.width / (window.devicePixelRatio || 1);
+            const viewportHeight = canvas.height / (window.devicePixelRatio || 1);
+            const time = Date.now() / 1000;
+            
+            ctx.save();
+            
+            // Calculate visible world bounds with padding
+            const padding = 100 / cameraScale; // 100px padding in screen space
+            const viewLeftWorld = cameraX - padding;
+            const viewRightWorld = cameraX + viewportWidth / cameraScale + padding;
+            // For Y: world Y = viewportHeight/2 is screen center, so world Y range is relative to center
+            // Screen top (0) -> worldY = viewportHeight/2 - (viewportHeight/2)/cameraScale
+            // Screen bottom (viewportHeight) -> worldY = viewportHeight/2 + (viewportHeight/2)/cameraScale
+            const viewTopWorld = viewportHeight / 2 - (viewportHeight / 2 + 100) / cameraScale;
+            const viewBottomWorld = viewportHeight / 2 + (viewportHeight / 2 + 100) / cameraScale;
+            
+            // Grid-based star generation for infinite field
+            const gridSize = 300; // Size of each grid cell in world coordinates
+            const startGridX = Math.floor(viewLeftWorld / gridSize);
+            const endGridX = Math.floor(viewRightWorld / gridSize);
+            const startGridY = Math.floor(viewTopWorld / gridSize);
+            const endGridY = Math.floor(viewBottomWorld / gridSize);
+            
+            // Generate stars for each visible grid cell
+            for (let gx = startGridX; gx <= endGridX; gx++) {
+                for (let gy = startGridY; gy <= endGridY; gy++) {
+                    // Pseudo-random number generator based on grid position and seed
+                    const gridSeed = Math.sin(gx * 12.9898 + gy * 78.233 + starSeed) * 43758.5453;
+                    const random = gridSeed - Math.floor(gridSeed);
+                    
+                    // Number of stars in this cell (0-3)
+                    const numStars = Math.floor(random * 4);
+                    
+                    for (let i = 0; i < numStars; i++) {
+                        // Star position within grid cell
+                        const starRandomX = Math.sin(gx * 43.123 + gy * 12.456 + i * 34.567 + starSeed) * 43758.5453;
+                        const starRandomY = Math.sin(gx * 78.901 + gy * 45.678 + i * 23.456 + starSeed) * 43758.5453;
+                        
+                        const starX = (gx + (starRandomX - Math.floor(starRandomX))) * gridSize;
+                        const starY = (gy + (starRandomY - Math.floor(starRandomY))) * gridSize;
+                        
+                        // Star properties
+                        const sizeRandom = Math.sin(gx * 34.567 + gy * 89.012 + i * 56.789 + starSeed) * 43758.5453;
+                        const size = 0.5 + (sizeRandom - Math.floor(sizeRandom)) * 2;
+                        
+                        const opacityRandom = Math.sin(gx * 67.890 + gy * 23.456 + i * 90.123 + starSeed) * 43758.5453;
+                        const opacity = 0.2 + (opacityRandom - Math.floor(opacityRandom)) * 0.6;
+                        
+                        const twinkleOffset = Math.sin(gx * 45.678 + gy * 67.890 + i * 12.345 + starSeed) * Math.PI * 2;
+                        
+                        // Calculate screen position
+                        const screenPos = worldToScreen(starX, starY);
+                        
+                        // Twinkle effect
+                        const twinkle = Math.sin(time * 2 + twinkleOffset) * 0.3 + 0.7;
+                        const alpha = opacity * twinkle;
+                        
+                        // Star size scales with camera (background scaling)
+                        const scaledSize = size * cameraScale;
+                        
+                        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.arc(screenPos.x, screenPos.y, scaledSize, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+            
+            ctx.restore();
+        }
+
+        // Stats Panel - Collapse/Expand
+        const statsPanel = document.getElementById('statsPanel');
+        const statsToggle = document.getElementById('statsToggle');
+        
+        statsToggle.addEventListener('click', function(e) {
+            e.stopPropagation();
+            statsPanel.classList.toggle('collapsed');
+        });
+
+        // Stats Panel - Drag Functionality
+        const statsHeader = document.getElementById('statsHeader');
+        let isDragging = false;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        statsHeader.addEventListener('mousedown', function(e) {
+            // Only start drag if not clicking the toggle button
+            if (e.target.closest('.stats-toggle')) return;
+            
+            isDragging = true;
+            statsPanel.classList.add('dragging');
+            
+            const rect = statsPanel.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+            
+            // Change to absolute positioning when dragging starts
+            if (statsPanel.style.position !== 'absolute') {
+                statsPanel.style.position = 'absolute';
+                statsPanel.style.top = rect.top + 'px';
+                statsPanel.style.left = rect.left + 'px';
+                statsPanel.style.right = 'auto';
+            }
+        });
+
+        document.addEventListener('mousemove', function(e) {
+            if (!isDragging) return;
+            
+            e.preventDefault();
+            
+            let newX = e.clientX - dragOffsetX;
+            let newY = e.clientY - dragOffsetY;
+            
+            // Constrain to viewport
+            const rect = statsPanel.getBoundingClientRect();
+            const minX = 0;
+            const minY = 0;
+            const maxX = window.innerWidth - rect.width;
+            const maxY = window.innerHeight - rect.height;
+            
+            newX = Math.max(minX, Math.min(newX, maxX));
+            newY = Math.max(minY, Math.min(newY, maxY));
+            
+            statsPanel.style.left = newX + 'px';
+            statsPanel.style.top = newY + 'px';
+        });
+
+        document.addEventListener('mouseup', function() {
+            if (isDragging) {
+                isDragging = false;
+                statsPanel.classList.remove('dragging');
+            }
+        });
+        
+        // Initialize
+        window.addEventListener('load', function() {
+            initCanvas();
+            initTimelineCanvas();
+            updateTimelineMaxTime();
+            updateMassDisplays();
+            checkDraggableRange();
+            animate(0);
+        });
+
+        window.addEventListener('resize', function() {
+            initCanvas();
+            initTimelineCanvas();
+            draw();
+
+            // Keep panel within bounds on resize
+            const rect = statsPanel.getBoundingClientRect();
+            if (rect.right > window.innerWidth) {
+                statsPanel.style.left = Math.max(0, window.innerWidth - rect.width) + 'px';
+            }
+            if (rect.bottom > window.innerHeight) {
+                statsPanel.style.top = Math.max(0, window.innerHeight - rect.height) + 'px';
+            }
+            
+            // Check if draggable range is valid after resize
+            checkDraggableRange();
+        });
+    </script>
+</body>
+</html>
